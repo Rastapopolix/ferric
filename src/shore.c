@@ -14,7 +14,7 @@ static const uint16_t LAND_PICS[] = {                          /* bit w - 1 the 
     0x20, 0x20, 0x70, 0x104, 0xF8, 0x50, 0x202, 0x1FC, 0x88, 0x401, 0x3FE, 0x104, 0x104, 0x3FE, 0x20, 0xF8, 0x3FE, 0x18C, 0x1FC, 0x70, 0x70, 0x70, 0x1FC, 0x3FE,
     0x78, 0x1FE, 0x20, 0x3E0, 0x7F7, 0x5F, 0x60, 0x20, 0x20, 0x70, 0x2A0, 0x5D4, 0xBEA, 0x15F4, 0xAEA, 0x4A8, 0xC0, 0x40, 0x40, 0xE0,
     0x5, 0x17, 0x58, 0x60, 0x187, 0x118, 0x220, 0x440, 0x40, 0x80, 0x80, 0x80};
-static const uint8_t LAND_PIC[9][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10}, {54, 13, 10}, {64, 21, 12}, {0, 25, 17}};
+static const uint8_t LAND_PIC[9][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10}, {54, 13, 10}, {64, 21, 12}, {0, 25, 19}};
 static const int8_t LAND_SIN[64] = {0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12,
     0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12};
 /* the boat, Tessera MIDI's: a boatman in his kasa poling a roofed wasen */
@@ -28,10 +28,12 @@ static const char LAND_BOAT[7][22] = {
     ".##################..",
 };
 /* who waits on the shore after the last, where the three hours end: # ink, o dim */
-static const char LAND_LAST[17][26] = {
-    "..............##.........",
+static const char LAND_LAST[19][26] = {
+    "..............oo.........",
+    ".............oooo........",
+    ".............o##o........",
     ".............####........",
-    "......#######.##.........",
+    "........###########......",
     ".............o##o........",
     "............ooooo........",
     "#......#...oooooo........",
@@ -124,14 +126,14 @@ static void land_thing(int el, int gx)
 }
 static void land_last(int gx)                                  /* he looks back along the tape; the ox's tail goes now and then */
 {
-    int r, c, gy = land_top(gx + 12) + 1 - 17, tail = (int)(tt * 3.f) % 14; const int by = gy + 16;
+    int r, c, gy = land_top(gx + 12) + 1 - 19, tail = (int)(tt * 3.f) % 14; const int by = gy + 18;
     if (gx >= 120 || gx <= -25) return;
-    for (r = 0; r < 17; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, 3, 0);
-    for (r = 0; r < 17; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') {
-        int y = 2 * LH - (gy + r) + (by - LH) + 1, sh = ((int)ld_rip + (16 - r) / 2) % 3 - 1;
+    for (r = 0; r < 19; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, 3, 0);
+    for (r = 0; r < 19; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') {
+        int y = 2 * LH - (gy + r) + (by - LH) + 1, sh = ((int)ld_rip + (18 - r) / 2) % 3 - 1;
         px(gx + c, gy + r, LAND_LAST[r][c] == 'o' ? 2 : 1); if (!((gx + c + y) & 1)) px(gx + c + sh, y, 3);
     }
-    for (r = 0; r < 5; r++) px(gx + 23 + (tail == 1 || tail == 3 ? r / 2 : r == 4), gy + 10 + r, 1);
+    for (r = 0; r < 5; r++) px(gx + 23 + (tail == 1 || tail == 3 ? r / 2 : r == 4), gy + 12 + r, 1);
 }
 static void shore_view(void)
 {
