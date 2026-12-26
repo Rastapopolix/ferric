@@ -1,0 +1,72 @@
+<style>
+.wrap { max-width: 1120px; } #fm canvas { image-rendering: pixelated; }
+.spy { border: 2px solid var(--dim); padding: 12px; margin: 0; min-height: 15.5em; font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.recs { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin: 24px 0 8px; } .recs label { font: 16px/1 var(--px); color: var(--ink); cursor: pointer; padding: 12px 0; } .recs input { accent-color: var(--ink); width: 18px; height: 18px; vertical-align: -3px; margin: 0 8px 0 0; }
+</style>
+<h1 style="margin-top:12px">Try it</h1><p>This is the firmware's own code, but the tape is a stand-in: three minutes of it, made for this page. A real W/ will sound and behave differently. Ferric has not met one yet.</p>
+<div id="fm"></div>
+<div class="recs"><button type="button" class="btn" id="rec" aria-pressed="false">RECORD</button><label><input type="radio" name="what" value="screen" checked>THE SCREEN</label><label><input type="radio" name="what" value="fm1" id="whole">THE WHOLE FM-1</label></div>
+<p class="note" id="recsay" role="status">A video of it, with the sound, for your downloads.</p>
+<p class="note">Shift-click holds a button or a key down. On a phone, use two fingers. No sound on an iPhone? Turn silent mode off.</p>
+<section><h2>Try this first</h2><ol>
+<li>Press <b>PLAY</b>. It asks W/ where the tape is, then the tape rolls.</li>
+<li>Press <b>REC</b>. It waits for the bar. Play the <b>white keys</b>, then press <b>REC</b> again.</li>
+<li>Turn <b>PRESETS</b> left to go back a second a click, and hear it.</li>
+<li>Press <b>SEQ</b> where a loop should start, and again where it should end. A third press ends the loop.</li>
+<li>Press <b>REC</b> over the loop. <b>ERASE</b> at 0 adds to what is there.</li>
+<li>Hold <b>SAVE</b> and press the <b>fifth black key</b> to keep this place. Go elsewhere, then press that key to come back.</li>
+<li>Press <b>ARP</b> and watch the shore while it plays.</li></ol><p>Every control is in the <a href="../manual/">manual</a>.</p></section>
+<section><h2>The other end</h2><div class="btns" style="margin-bottom:16px"><button type="button" class="btn" id="crow" aria-pressed="true">CROW ON USB</button><button type="button" class="btn" id="eng" aria-pressed="true">W/ ON TAPE</button></div>
+<p>Pull the cable while it records, or take W/ off its Tape engine, and see what the screen says. Below is every line the FM-1 would send to crow.</p><pre id="spy" class="spy" aria-label="Lines sent to crow">Nothing sent yet.</pre></section>
+<section><h2>From a computer keyboard</h2><dl><dt>Space, Enter</dt><dd>PLAY, REC</dd><dt>M</dt><dd>SEQ, mark a loop</dd><dt>A to K</dt><dd>The white keys</dd><dt>Left, right</dt><dd>PRESETS, along the tape</dd><dt>Up, down</dt><dd>SELECT, the place</dd><dt>Backspace</dt><dd>Undo</dd></dl></section>
+<script type="module">
+import { load, look, painter, css } from "../ferric.js";
+import { fm1, WHITE, BLACK } from "../shell.js";
+import { recorder } from "../record.js";
+const $ = (i) => document.getElementById(i), key = {}; WHITE.forEach((k) => { key[k] = "THE VOICE, OR THE TAPE'S SPEED"; });
+["REVERSE", "HALVE THE LOOP", "DOUBLE THE LOOP", "STOP, WHILE HELD", ...[1, 2, 3, 4, 5, 6, 7].map((n) => "PLACE " + n)].forEach((n, i) => { key[BLACK[i]] = n; });
+let x, poke = () => {}, level = () => {}, ac, gain;
+const fm = fm1($("fm"), {
+  screen: "Ferric's screen", hint: "Press PLAY first",
+  names: { btn: ["UNDO", "GO TO THE PLACE", "VOICE", "KEYS: VOICE OR TAPE", "PLACES", "CLOCK, SET-UP, ABOUT", "TAPE", "HOLD IT", "SHORE", "MARK A LOOP", "", "RECORD"], key, knob: ["PLACE", "ZOOM", "ALONG THE TAPE"] },
+  start: () => poke(), button: (b, d) => { poke(); x?.btn(b, d); }, key: (k, d) => { poke(); x?.key(k, d); }, turn: (i, d) => { poke(); x?.enc(i, d); }, master: (v) => level(v),
+});
+fm.canvas.className = "pix"; fm.canvas.tabIndex = 0;
+recorder({ root: $("fm"), canvas: fm.canvas, button: $("rec"), say: (s) => { $("recsay").textContent = s; }, name: "ferric", whole: () => $("whole").checked, audio: () => (ac && fm.isOn() ? { ac, node: gain } : null) });
+load().then((m) => WebAssembly.instantiate(m, {})).then(({ exports }) => {
+  x = exports; x.boot(); x.crow(1); look(x); addEventListener("themechange", () => look(x));
+  const cv = fm.canvas, paint = painter(x, cv);
+  let vol = 0.96, heard = 0, pos = 0, buf = new Float32Array(0);
+  const more = () => { x.render(1024); buf = new Float32Array(x.memory.buffer, x.out(), 1024).slice(); };
+  poke = () => {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      try { try { ac = new A({ sampleRate: 44100 }); } catch (_) { ac = new A(); }
+        gain = ac.createGain(); gain.gain.value = vol; const sp = ac.createScriptProcessor(1024, 0, 2), r = 44100 / ac.sampleRate; let prev = 0, cur = 0, f = 1;
+        sp.onaudioprocess = (e) => { heard = performance.now(); const l = e.outputBuffer.getChannelData(0);   /* (the engine runs at the FM-1's 44100, whatever the browser's) */
+          for (let i = 0; i < l.length; i++) { while (f >= 1) { if (pos >= buf.length) { more(); pos = 0; } prev = cur; cur = buf[pos++]; f -= 1; } l[i] = prev + (cur - prev) * f; f += r; }
+          e.outputBuffer.getChannelData(1).set(l); };
+        sp.connect(gain); gain.connect(ac.destination); window._sp = sp; } catch (_) { ac = null; } }
+    if (ac && ac.state !== "running") ac.resume().catch(() => {});
+  };
+  level = (v) => { vol = v * v * 1.5; if (gain) gain.gain.value = vol; };
+  const flip = (id, f) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; $(id).setAttribute("aria-pressed", on); f(on ? 1 : 0); });
+  flip("crow", (on) => x.crow(on)); flip("eng", (on) => x.engine(on));
+  const K = { " ": ["btn", 10], Enter: ["btn", 11], m: ["btn", 9] }; [..."asdfghjk"].forEach((c, i) => { K[c] = ["key", WHITE[i + 4]]; });
+  const AR = { ArrowLeft: [2, -1], ArrowRight: [2, 1], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || !fm.isOn() || e.target.matches?.("input") || (e.target.closest?.("a, button, summary") && (e.key === " " || e.key === "Enter"))) return;
+    if (AR[e.key]) fm.turn(...AR[e.key]); else if (e.key === "Backspace") { x.btn(0, 1); x.btn(0, 0); } else if (K[e.key]) { if (!e.repeat) fm.press(...K[e.key], 1); } else return;
+    e.preventDefault(); poke(); });
+  addEventListener("keyup", (e) => { if (K[e.key]) fm.press(...K[e.key], 0); });
+  const said = [], dec = new TextDecoder();
+  const spy = () => { const n = x.lines(); if (!n) return; const add = dec.decode(new Uint8Array(x.memory.buffer, x.lines_at(), n)).trim().split("\n").filter((l) => !l.startsWith("w.get(") && l !== "fw:start()"); if (!add.length) return;
+    said.push(...add); said.splice(0, said.length - 9); $("spy").textContent = said.join("\n"); };
+  let t0 = performance.now(), ik = -1;
+  const frame = (t) => { requestAnimationFrame(frame); if (t - t0 < 32) return; const dt = Math.min(t - t0, 90); t0 = t;
+    const q = x.rgb(1) + x.is_day() * 2 ** 24, d = document.documentElement; if (q !== ik) { ik = q; d.style.setProperty("--ink", css(x.rgb(1))); d.classList.toggle("day", !!x.is_day()); $("theme").textContent = x.is_day() ? "NIGHT" : "DAY"; }   /* (the page follows the FM-1's ink) */
+    if (!fm.isOn()) return;                                      /* (SWITCH ON: then the power-on, from its first picture) */
+    if (t - heard > 250) for (let m = dt * 44.1 | 0; m > 0; m -= 1024) x.render(Math.min(m, 1024) & ~31);
+    x.draw(); paint(); spy();
+    const m = new Uint8Array(x.memory.buffer), a = x.btns(), k = x.keys(); fm.lights((i) => m[a + i], (i) => m[k + i]); };
+  requestAnimationFrame(frame); window._x = x;
+}).catch((e) => fm.fail("It did not start: " + e.message));
+</script>

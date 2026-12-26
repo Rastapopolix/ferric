@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- made by tools/site.py from web/pages/home.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferric, for the FM-1</title>
+<meta name="description" content="The map, the remote and the memory of a W/ tape, for the M-VAVE FM-1 and a monome crow.">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/icon.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta property="og:title" content="Ferric, for the FM-1">
+<meta property="og:description" content="The map, the remote and the memory of a W/ tape, for the M-VAVE FM-1 and a monome crow.">
+<meta property="og:image" content="https://rastapopolix.github.io/ferric/img/og.png">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="./"><img src="img/brand.svg" width="32" height="32" alt="">FERRIC</a><nav aria-label="Pages"><a href="install/">INSTALL</a><a href="try/">TRY</a><a href="manual/">MANUAL</a><a href="https://github.com/Rastapopolix/ferric">SOURCE</a><button type="button" id="theme">DAY</button></nav></header>
+<main>
+<div class="hero"><canvas class="pix" data-fe="wide" role="img" aria-label="Two packs of tape. A piece of it, marked at both ends, goes past the head; then the tape runs back and plays it again."></canvas>
+<div class="row"><div><h1>Ferric</h1><p>For the M-VAVE FM-1, a monome crow and a Mannequins W/ on its Tape engine.</p><p>W/ holds three hours of tape. Ferric shows you where you are on it, keeps your loops on the bar and remembers eight places.</p></div><div class="btns"><a class="btn solid" href="try/">TRY IT HERE</a><a class="btn" href="install/">INSTALL</a></div></div></div>
+<div class="box" style="margin-bottom:56px"><p><b>This is a first test build.</b> It has not run on a real FM-1 yet, and it has only met a stand-in tape, never a crow or a W/. It saves nothing: your places are gone when you switch off. The tape in W/ stays.</p></div>
+<section><h2>See the tape</h2><div class="three">
+<figure><canvas class="pix" data-fe="panel" data-do="loop" role="img" aria-label="The TAPE page: a loop between two flags goes past the head"></canvas><figcaption><h3>A loop, on the bar</h3><p>Press SEQ where it starts and again where it ends. Both wait for the bar. HALF and DOUBLE change its length.</p></figcaption></figure>
+<figure><canvas class="pix" data-fe="panel" data-do="places" role="img" aria-label="The TAPE page with a minute in view: three places are numbered along it"></canvas><figcaption><h3>Eight places</h3><p>Hold SAVE and press a key to keep where you are, loop and speed included. Press the key to go back.</p></figcaption></figure>
+<figure><canvas class="pix" data-fe="panel" data-do="shore" role="img" aria-label="The SHORE page: a boat crosses the water below a hilly coast and the moon"></canvas><figcaption><h3>Shore</h3><p>A page to watch. The coast is the tape, and the boat crosses once each time round the loop. Each key you play is a drop of rain.</p></figcaption></figure></div></section>
+<section><h2>What you need</h2><dl><dt>W/</dt><dd>Set to its Tape engine.</dd><dt>crow</dt><dd>Joined to W/ by the ii cable, and to the FM-1 by USB-C. The script on it stops while you use Ferric, and is back at crow's next power-on.</dd><dt>FM-1</dt><dd>With Ferric on it, and HOST switched on. Its USB-C port gives no power, so crow may only show up through <a href="manual/#before">the right kind of hub</a>. Nobody has tried it yet.</dd></dl><p>The FM-1's own voice is under the white keys. Patch the FM-1's output to W/'s input and you can record it.</p></section>
+<section><h2>What keeps your tape safe</h2><p>The command that wipes a W/ tape is nowhere in Ferric. Recording starts only when you press REC. ERASE is at 0 when you switch on, so your first take is laid over what is there, not in place of it.</p><p>Recording still changes the tape for good, and UNDO can't bring back what was under it. Start on tape you don't mind losing.</p></section>
+<section id="inspired"><h2>Made for</h2><p>W/ is by Whimsical Raps, sold as Mannequins, and crow is by monome and Whimsical Raps. The sound and the tape are all W/'s. Ferric is one more way to work it, and holds none of their code. Read <a href="https://github.com/whimsicalraps/wslash">W/'s own manual</a> and <a href="https://monome.org/docs/crow/">crow's</a>.</p></section>
+<!-- the row of projects: the same on every project's page, from Tessera's site (tessera web/family/family.js); the links show if it can't load -->
+<section aria-labelledby="family"><h2 id="family">The whole family</h2>
+<div data-family="ferric"><p><a href="https://rastapopolix.github.io/tessera/">Tessera</a>, <a href="https://rastapopolix.github.io/insular/">Insular</a>, <a href="https://rastapopolix.github.io/carpincho/">Carpincho</a>, <a href="https://rastapopolix.github.io/soft-wax/">Soft Wax</a>, <a href="https://rastapopolix.github.io/reel/">Reel</a>, <a href="https://rastapopolix.github.io/rinse/">Rinse</a>, <a href="https://rastapopolix.github.io/tessera/plugin/">Cosmati</a>, <a href="https://rastapopolix.github.io/spalla/">Spalla</a></p></div>
+<script async src="https://rastapopolix.github.io/tessera/family/family.js"></script></section>
+<script type="module" src="ferric.js"></script>
+</main>
+<footer><div class="by"><img src="img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox, printed on tape, with its echo in the turn beside it"><div><p class="px">BY THEO DAINIS</p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps. No connection with them or with M-VAVE.</p></div></div></footer>
+</div>
+</body>
+</html>

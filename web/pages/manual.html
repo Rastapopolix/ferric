@@ -1,0 +1,60 @@
+<h1 style="margin-top:12px">Manual</h1>
+<p>For the first test build. It has not run on a real FM-1, and has never met a real crow or W/. Some of this may turn out different there.</p>
+<details class="warnbox"><summary><b>Before you buy a USB hub: the FM-1 can't power your devices.</b></summary><p>Its USB-C port was made for plugging into a computer, so when crow or MIDI gear is plugged into it, it puts no power on the cable. You need a <b>USB-C PD hub that does two things: it powers its ports from its own supply, and it passes power up to the FM-1 through its upstream port</b>, as it would charge a laptop. The FM-1 needs that power to find the devices. Many USB-C hubs made for laptops do only the second: they run their ports from the computer's power, so on the FM-1 the FM-1 charges but the ports stay dead and nothing shows up. A hub's box rarely says which kind it is, and a phone that charges from it proves nothing: the only sure test is the FM-1 itself.</p><p><b>Buy a hub known to work,</b> or from a shop that takes it back. To try one: plug in its power supply, the FM-1 into its upstream port (the one meant for a computer), HOST on, and a device into another port. The device should show up on the FM-1 within a few seconds. A device with its own power supply can plug straight into the FM-1, but some wait for 5 V from the host before they show up, even on batteries.</p><p><b>Hubs known to work:</b> Bonelk Vision USB-C to 6in1 Multiport Hub; Connectland AD-USB-C 9EN1-ALU (USB-C 9-in-1, 60 W PD). Found another one that works? Tell us on <a href="https://github.com/Rastapopolix/tessera/issues">GitHub</a> and it goes on the list.</p></details>
+<section id="before"><h2>Before you start</h2><div class="box"><ul>
+<li><b>Recording changes the tape for good.</b> UNDO brings back settings and places. It can't bring back what the tape has recorded over. Start on tape you don't mind losing.</li>
+<li><b>Your first PLAY stops the script on crow.</b> It comes back when crow next powers on.</li>
+<li><b>Nothing is saved.</b> Places, speed and levels are gone when you switch the FM-1 off. The sound stays in W/.</li>
+<li><b>Work the tape from here.</b> If you press STOP on W/ itself, Ferric doesn't notice, and PLAY stays lit.</li></ul></div></section>
+<section><h2>Connect it</h2><ol>
+<li>Join crow and W/ with an ii cable, inside the case.</li>
+<li>Set W/ to its Tape engine. It starts there unless you have chosen another. To go back to it, W/'s manual says: hold record, then play, then loop, one after the other, and choose record.</li>
+<li>Connect crow's USB to the FM-1's USB-C port, through a hub of the kind above if crow doesn't show up without one.</li>
+<li>On the FM-1 press <b>GLO</b> twice and turn <b>KNOB 1</b> right: HOST ON. It is off at every power-on. The page then says CROW HERE.</li>
+<li>Patch the FM-1's output into W/'s input if you want to record its voice.</li>
+<li>Press <b>PLAY</b>. Ferric asks W/ where the tape is, then it rolls.</li></ol></section>
+<section><h2>Record a loop</h2><ol>
+<li>Press <b>REC</b>. It waits for the bar. Play, then press <b>REC</b> again: it ends on a bar too.</li>
+<li>Turn <b>PRESETS</b> left to go back, a second a click, and listen.</li>
+<li>Press <b>SEQ</b> where the loop should start and again where it should end. A third press ends the loop.</li>
+<li>Press <b>REC</b> over the loop to add to it. <b>ERASE</b> at 0 keeps what is there, at 100 the new take replaces it.</li>
+<li>Hold <b>SAVE</b> and press the fifth black key. The loop is now place 1.</li></ol><p>To make a move at once, without waiting for the bar, press it twice. Or turn SNAP off on the CLOCK page.</p></section>
+<section><h2>The panel</h2><div class="tbl"><table>
+<tr><th>PLAY</th><td>Roll or stop. Stopping ends a recording too.</td></tr>
+<tr><th>REC</th><td>Record, on the bar. If the tape is stopped, it rolls first.</td></tr>
+<tr><th>SEQ</th><td>Mark a loop: its start, its end, then loop off.</td></tr>
+<tr><th>PRESETS</th><td>Along the tape. With a loop, a loop's length each click: the next piece of tape, the same size. It ends a recording.</td></tr>
+<tr><th>ALGORITHM</th><td>How much tape you see: the loop, a minute, ten minutes, all three hours.</td></tr>
+<tr><th>SELECT, SEL</th><td>Choose a place, then go to it.</td></tr>
+<tr><th>FX</th><td>Undo, eight steps, for settings and places. So does SAVE with OCT-.</td></tr>
+<tr><th>LFO</th><td>What the white keys do: play the voice, or turn the tape's speed like a sampler, with C4 as normal speed.</td></tr>
+<tr><th>OCT-, OCT+</th><td>An octave down or up for the white keys, two each way.</td></tr></table></div>
+<h3>With SAVE held</h3><div class="tbl"><table>
+<tr><th>SELECT</th><td>Turns the pages, one after another.</td></tr>
+<tr><th>SEL</th><td>Keeps where you are in the chosen place.</td></tr>
+<tr><th>GLO</th><td>Day or night.</td></tr>
+<tr><th>OCT+</th><td>The next of eight inks.</td></tr></table></div></section>
+<section><h2>The black keys</h2><div class="tbl"><table>
+<tr><th>1 REVERSE</th><td>The tape runs the other way.</td></tr>
+<tr><th>2 HALF, 3 DOUBLE</th><td>Half the loop's length, or twice. The speed stays.</td></tr>
+<tr><th>4 STOP</th><td>Hold it and the motor slows to a stop. Let go and it starts.</td></tr>
+<tr><th>5 to 11</th><td>Go to places 1 to 7. With SAVE held: keep one there. A place holds its loop, speed and direction. Place 8 has no key: use SELECT and SEL.</td></tr></table></div></section>
+<section><h2>The pages</h2><p>KNOB 1 to 4 set what the screen shows.</p>
+<div class="screens">
+<figure><img class="pix" src="@UP@img/screen-tape.png" width="120" height="120" alt="The TAPE page: a loop on the tape under the head"><figcaption><b>HOME: Tape</b>SPD: the tape's speed in semitones. ERASE. IN: how loud it records. MON: how much of the input you hear through W/. Dotted tape has been recorded on since you switched on. The thin line below is all three hours.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-places.png" width="120" height="120" alt="The PLACES page: eight places and their times"><figcaption><b>EDIT: Places</b>START, LEN, SPD and DIR of the chosen one. A turn is 10 ms a click. It changes what is kept, not the tape.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-voice.png" width="120" height="120" alt="The VOICE page"><figcaption><b>ENV: Voice</b>KEYS: VOICE or TAPE. TONE, ATK and DEC of the FM-1's own voice.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-shore.png" width="120" height="120" alt="The SHORE page"><figcaption><b>ARP: Shore</b>To watch. The coast is the tape, half a minute to a shore. A landmark stands where you kept a place. The boat crosses once a loop, with its lantern lit while you record. The moon is how far along the three hours you are.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-clock.png" width="120" height="120" alt="The CLOCK page"><figcaption><b>GLO: Clock</b>BPM. SNAP: moves wait for the bar. MIDI clock in, over USB or TRS, takes over the tempo. A machine's Start rolls the tape, its Stop stops it. Neither ever starts a recording.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-setup.png" width="120" height="120" alt="The SETUP page"><figcaption><b>GLO twice: Set-up</b>HOST. MARK: LIVE sets a loop's ends as the head passes, PUT sets them after, which makes the tape jump. EARLY: how many ms ahead LIVE is sent. INK.</figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-about.png" width="120" height="120" alt="The ABOUT page: the name, the build and the load"><figcaption><b>GLO three times: About</b>The maker's mark. KNOB 1 right: the build and the audio's load. Right again: a code that opens this manual on your phone.</figcaption></figure></div></section>
+<section><h2>What the screen says</h2><div class="tbl"><table>
+<tr><th>NO CROW ON USB</th><td>Turn HOST on, then look at the cable and the hub.</td></tr>
+<tr><th>W/ DIDN'T ANSWER, NO TAPE</th><td>W/ is on another engine, or the ii cable isn't in. Press PLAY to ask again.</td></tr>
+<tr><th>REC AT BAR</th><td>The move waits for the bar. It says the same for the others: STOP, MARK, REV and so on.</td></tr>
+<tr><th>REC ENDS</th><td>You jumped to another part of the tape, so the recording stopped first.</td></tr>
+<tr><th>EMPTY</th><td>Nothing is kept in that place.</td></tr>
+<tr><th>NO LOOP, TOO SHORT</th><td>HALF and DOUBLE need a loop, and it can't get that short or run past the tape's end.</td></tr></table></div>
+<p>If the cable comes out while you record, crow ends the recording by itself within about two seconds.</p></section>
+<section><h2>Go back to another firmware</h2><p>Use <a href="https://rastapopolix.github.io/tessera/webapp/installer/">Tessera's installer</a> or <a href="https://rastapopolix.github.io/soft-wax/install/">Soft Wax's</a>. If nothing else answers, hold <b>OCT-</b> alone while you switch on, then install.</p></section>
+<section><h2>W/ and crow</h2><p>The sound and the tape are W/'s, by Whimsical Raps (Mannequins). <a href="https://github.com/whimsicalraps/wslash">W/'s own manual</a> says what the module does by itself, and <a href="https://monome.org/docs/crow/">monome's pages</a> cover crow. Ferric holds none of their code.</p></section>

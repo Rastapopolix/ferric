@@ -33,6 +33,10 @@ X(out) float *out(void) { return o_; }
 X(screen) uint8_t *screen(void) { return fb; }
 X(keys) uint8_t *keys(void) { return led_key; }
 X(btns) uint8_t *btns(void) { return led_btn; }
+X(view) void view(int v) { ui_view = (uint8_t)v; }              /* the site's pictures (src/site.c) */
+X(prog) void prog(float p, int fail) { ui_prog = p; ui_fail = (uint8_t)fail; }
+X(calm) void calm(int c) { ui_calm = (uint8_t)c; }
+
 X(lines) uint32_t lines(void) { uint32_t n = say_n; say_n = 0; return n; }
 X(lines_at) uint8_t *lines_at(void) { return say_b; }
 X(wrec) int wrec(void) { return W.rec && W.play; }

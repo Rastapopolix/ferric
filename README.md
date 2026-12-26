@@ -9,8 +9,9 @@ firmware is booted and played on a PC by its tests. Nothing is saved: places are
 
     ./test.sh             the tests; python3 tools/sheet.py then lays out every screen in build/sheet.png
     ./build.sh            the FM-1 package (JieLi's toolchain and SDK, or let GitHub build it: Actions, the run's artifact)
-    web/build.sh          the page to play it on, one file: build/ferric.html (clang, wasm-ld)
-    tests/page_test.py    that page in a browser (Playwright)
+    web/build.sh          the site, build/site: project page, install, simulator, manual (clang, wasm-ld)
+    tools/site.py         its pages, from web/pages/; tools/screens.py its pictures, drawn by the firmware's own code
+    tests/page_test.py    the site in a browser (Playwright)
 
 | File | |
 | --- | --- |
@@ -19,9 +20,14 @@ firmware is booted and played on a PC by its tests. Nothing is saved: places are
 | `src/ui.c`, `draw.c`, `shore.c`, `boot.c` | the panel, the screens, SHORE (the tape as Tessera's landscape), the power-on |
 | `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
-| `src/web.c`, `web/page.html` | the browser. `web/shell.js` is the same file in Rinse, Insular and Carpincho |
+| `src/web.c`, `src/site.c` | the browser; the site's own pictures, never in the FM-1 |
+| `docs/`, `web/pages/` | the site. `docs/shell.js` is the same file in Rinse, Insular and Carpincho |
+| `src/about_qr.h` | ABOUT's code, the manual's address (`tools/about_qr.py`) |
 | `app/app.c` | the FM-1: the hooks of Tessera's platform (`tessera/`, a pinned commit) |
 | `web/wtape.c` | the stand-in crow and W/, for the browser and the tests; never in the firmware |
+
+`.github/workflows/build.yml` tests and builds it all on every push. On `main` it also puts the site and the newest package live, once
+Settings > Pages > Source is GitHub Actions.
 
 The audio owns the engine and all output. The panel asks through `tape_cmd`.
 
