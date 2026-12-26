@@ -38,7 +38,7 @@ for n, i in im.items():
 big(im["hub"], 8).quantize(8).save(D / "hub-card.png")
 o = Image.new("RGB", (1200, 630)); o.paste(big(im["wide"], 5), (0, 65)); o.quantize(8).save(D / "og.png")
 L = (R / "tools/logo.svg").read_text(); (D / "icon.svg").write_text(L)            # the logo: on black; on the page's own ground
-(D / "brand.svg").write_text(L.replace("#000", "#111")); (D / "brand-day.svg").write_text(L.replace("#000", "#ece4d0").replace("#60FF80", "#105422"))
+(D / "brand.svg").write_text(L.replace("#000", "#111")); (D / "brand-day.svg").write_text(L.replace("#000", "#ece4d0").replace("#FFB0D8", "#8C102E"))
 for n, k in (("icon", 32), ("icon-180", 180)): Image.open(io.BytesIO(cairosvg.svg2png(bytestring=L.encode(), output_width=k, output_height=k))).convert("RGB").save(D / f"{n}.png")
 s = Image.new("RGB", (8 * 250, (len(im) + 7) // 8 * 262), (60, 60, 60))
 for k, (n, i) in enumerate(im.items()): s.paste(i.resize((240, 240 * i.height // i.width), 0), (k % 8 * 250 + 5, k // 8 * 262 + 5))

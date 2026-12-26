@@ -1,9 +1,9 @@
 /* Ferric's pages, after Soft Wax's: Tessera's face, one ink, dotted rules. Night is Tessera's page
  * grey, the FM-1's screens black on it; day (theme.js) is paper, in the ink of the firmware's own DAY (src/ui.c) */
 @font-face { font-family: "Tessera Mono"; font-display: block; src: url("tessera-mono.woff") format("woff"); }
-:root { --bg: #111; --ink: #60ff80; --dim: color-mix(in srgb, var(--ink) 72%, var(--bg)); --lo: color-mix(in srgb, var(--ink) 30%, var(--bg)); --text: #f0f0f0;
+:root { --bg: #111; --ink: #ffb0d8; --dim: color-mix(in srgb, var(--ink) 72%, var(--bg)); --lo: color-mix(in srgb, var(--ink) 30%, var(--bg)); --text: #f0f0f0;
   --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: dark; }
-:root.day { --bg: #ece4d0; --ink: #105422; --text: #1c1a14; color-scheme: light; }
+:root.day { --bg: #ece4d0; --ink: #8c102e; --text: #1c1a14; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; }
 html { background: var(--bg); scroll-padding-top: 16px; }
 body { margin: 0; color: var(--text); font: 15px/1.7 var(--body); }
