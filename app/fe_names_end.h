@@ -61,6 +61,7 @@
 #undef K_PRESETS
 #undef K_SELECT
 #undef LAND_BOAT
+#undef LAND_LAST
 #undef LAND_PIC
 #undef LAND_PICS
 #undef LAND_SIN
@@ -68,6 +69,7 @@
 #undef LE_BUDDHA
 #undef LE_CHERRY
 #undef LE_LANTERN
+#undef LE_LAST
 #undef LE_NONE
 #undef LE_PAGODA
 #undef LE_PINE
@@ -214,6 +216,7 @@
 #undef label
 #undef land_disc
 #undef land_el
+#undef land_last
 #undef land_sin
 #undef land_sky
 #undef land_sky0
