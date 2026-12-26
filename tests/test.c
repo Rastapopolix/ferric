@@ -94,15 +94,17 @@ int main(void)
     c(C_REC, 0); ms(100); W.tape = 0; ms(3000); ok("W/ stops answering: NO TAPE, and it is told to stop recording", T.say == SAY_NO_TAPE && !T.rec && !strcmp(strrchr(lg, 'f') - 12, "w.record(0) fw:stop()\n"));
     /* MIDI clock: 100 BPM, 25 ms a pulse */
     fresh(); c(C_PLAY, 0); ms(1500); { double p = 0; uint32_t k; int pulses = 0, when = -1; tape_stop_in(); ms(50); tape_start_in(1); for (k = 0; k < 400; k++) { tape_pulse_in((uint32_t)p); pulses++; ms(25); p += 25; if (k == 120) tape_cmd(C_REC, 0); if (when < 0 && T.rec) when = (int)k; } sprintf(t, "MIDI clock: REC comes in on its bar (pulse %d)", when); ok(t, when == 192); }
+    fresh(); c(C_PLAY, 0); ms(1500); tape_stop_in(); tape_stop_in(); ms(100); ok("two Stops together: one stop", !T.rolling && !W.play); tape_start_in(1); tape_start_in(1); ms(100); ok("  two Starts: one start", T.rolling && W.play);
+    c(C_REC, 0); c(C_REC, 0); ms(50); c(C_MARK, 0); i = T.rec; c(C_STOP, 0); ms(50); ok("STOP at once, for an update: SNAP or not, and nothing left waiting", i && !W.rec && !W.play && !T.rolling && !T.wait);
     /* late on the tape: the sums, without the stand-in */
     fresh(); W.plugged = 1; { static const char *const L = "^^fe(timestamp,10799.500)\n\r"; c(C_PLAY, 0); W.tape = 0; while (T.link != LINK_TAPE) { ms(5); if (count("w.get(")) wire_in((const uint8_t *)L, (uint32_t)strlen(L)); } ok("three hours fit", T.at >= 10799 * SEC + SEC / 2 && T.at < 10799 * SEC + SEC / 2 + 10 * TU); ms(1200); ok("  and it stops at the end of them", T.at == TAPE_END); }
     /* any buttons at all, for an hour of tape: never lost, never flooded, never recording unasked */
     { unsigned s = 7; int wrong = 0, recs = 0; fresh(); W.late = .012; W.jitter = .003; S.mark = MARK_PLACED; W.at = 40; c(C_PLAY, 0); ms(1500); m = 0;
       for (i = 0; i < 6000; i++) { static const uint8_t K[] = {C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_BRAKE, C_GO, C_KEEP, C_ALONG, C_SEMI, C_ERASE, C_IN, C_MON, C_BPM, C_SNAP, C_UNDO}; int k, v; s = s * 1103515245u + 12345u; k = K[(s >> 16) % sizeof K]; s = s * 1103515245u + 12345u; v = (int)(s >> 16) % 100;
-        if (k == C_GO || k == C_KEEP) v %= 8; if (k == C_ALONG) v = v % 5 - 2; if (k == C_SEMI) v = v % 49 - 24; if (k == C_BRAKE) v &= 1; if (k == C_REC) recs++; if (k == C_BPM) v += 60;
+        if (k == C_GO || k == C_KEEP) v %= 8; if (k == C_ALONG) v = v % 5 - 2; if (k == C_SEMI) v = v % 49 - 24; if (k == C_BRAKE) v &= 1; if (k == C_REC) recs++; if (k == C_PLAY) v = 0; if (k == C_BPM) v += 60;
         c(k, v); ms(v * 3); if (strlen(lg) > 50000) lg[0] = 0; if (!T.rec && !T.wait && T.link == LINK_TAPE) { ms(60); if (!T.rec && W.rec) wrong++; } }
       c(C_BRAKE, 0); c(C_SNAP, 0); if (T.rec) c(C_REC, 0); if (!T.rolling) c(C_PLAY, 0); ms(2500);
       printf("     %d presses, %d of REC; most ii calls waiting %d\n", i, recs, W.ii_most);
-      ok("6000 presses at random: W/ never records when Ferric says it doesn't", !wrong && !W.rec); ok("  no line crow wouldn't know, none dropped", !W.unknown && W.ii_most <= 14 && !W.cleared); ok("  and both agree at the end", near_(W.at, at(), .04) && W.play == T.rolling && W.loop == T.loop && T.link == LINK_TAPE); }
+      ok("6000 presses at random: W/ never records when Ferric says it doesn't", !wrong && W.rec == T.rec); ok("  no line crow wouldn't know, none dropped", !W.unknown && W.ii_most <= 14 && !W.cleared); ok("  and both agree at the end", near_(W.at, at(), .04) && W.play == T.rolling && W.loop == T.loop && T.link == LINK_TAPE); }
     puts(bad ? "FAILED" : "all passed"); return bad;
 }

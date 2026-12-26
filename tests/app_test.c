@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The whole FM-1 firmware on the PC (tests/app_host.py): booted, played from the matrix, its crow port wired to the stand-in
+ * tape, its audio and screen read back: test.sh */
+#include <stdio.h>
+#include <sys/mman.h>
+#define _STDINT_H 1
+#define _GCC_STDINT_H 1
+#define _GCC_WRAP_STDINT_H 1                              /* (the platform has its own) */
+#include "../web/wtape.h"
+enum { CTL_ = sizeof fea_o / sizeof *fea_o, MQ_ = sizeof midi_out_q / sizeof *midi_out_q };
+static unsigned char chip[1 << 20]; static unsigned writes; unsigned sim_room = 100000;
+int sim_erase(unsigned o) { (void)o; writes++; return 0; }
+int sim_prog(unsigned o, const unsigned char *s, unsigned n) { (void)o; (void)s; (void)n; writes++; return 0; }
+int sim_read(unsigned o, unsigned char *d, unsigned n) { unsigned i; for (i = 0; i < n; i++) d[i] = chip[(o + i) & 0xFFFFF]; return 0; }
+static unsigned short scr[240 * 240]; static unsigned blits;
+void sim_blit(unsigned x, unsigned y, unsigned w, unsigned h, const unsigned short *px)
+{ unsigned i, j; blits++; for (j = 0; j < h; j++) for (i = 0; i < w; i++) scr[(y + j) * 240 + x + i] = px[j * w + i]; }
+static char lg[40000]; static int bad; static unsigned strlen_(const char *s) { unsigned n = 0; while (s[n]) n++; return n; }
+static int has(const char *w) { unsigned i, j; for (i = 0; lg[i]; i++) { for (j = 0; w[j] && lg[i + j] == w[j]; j++) {} if (!w[j]) return 1; } return 0; }
+static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
+static float peak;
+static void audio(unsigned ms_)                          /* the interrupt's blocks for so long; the cable; crow and W/, FM-1's output in its input */
+{
+    int32_t o[2 * CTL_]; float in[CTL_]; uint8_t b[64]; unsigned n = ms_ * 441u / (10u * CTL_), i, k, m;
+    for (k = 0; k < n; k++) {
+        app_audio_block(o, CTL_, 0);
+        for (i = 0; i < CTL_; i++) { float a = (float)o[2 * i] / 32768.f; in[i] = a; if (a < 0) a = -a; if (a > peak) peak = a; if (o[2 * i] != o[2 * i + 1]) bad = 1; }
+        if (uh_crow) while (crow_wants() && (m = crow_take(b, 64))) { wt_line(b, m); if (strlen_(lg) + m < sizeof lg - 1) { unsigned z = strlen_(lg); memcpy(lg + z, b, m); lg[z + m] = 0; } }
+        W.plugged = uh_crow != 0; wt_run(in, 0, CTL_);
+        while ((m = wt_say(b, 64))) crow_in(b, m);
+    }
+    fm1_ms += ms_;
+}
+static void run(unsigned ms_) { unsigned k; for (k = 0; k < ms_; k += 40) { audio(40); app_frame(fm1_ms); } }
+static void hold(unsigned id) { fm1_in.pressed |= 1u << id; fm1_in.buttons |= 1u << id; app_frame(fm1_ms += 40); }
+static void let(unsigned id) { fm1_in.buttons &= ~(1u << id); app_frame(fm1_ms += 40); }
+static void btn(unsigned id) { hold(id); let(id); }
+static void key(unsigned k, int d) { if (d) fm1_in.notes_pressed |= 1u << k, fm1_in.notes |= 1u << k; else fm1_in.notes &= ~(1u << k); app_frame(fm1_ms += 40); }
+static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
+enum { FX_, SEL_, ENV_, LFO_, EDIT_, GLO_, HOME_, SAVE_, ARP_, SEQ_, PLAY_, REC_, OD_, OU_ };
+static const unsigned ID[14] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};   /* the matrix's own numbers */
+int main(void)
+{
+    unsigned i, lit = 0, other = 0;
+    /* the chip's registers: plain memory at their addresses, the SPI always done */
+    if (mmap((void *)0x10000, 0x200000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) { puts("no low memory"); return 1; }
+    memset((void *)0x10000, 0xFF, 0x200000);
+    app_boot_settings(); app_boot_state(); wt_boot(); app_master(1024);
+    ok("the identity is Ferric's", !strcmp(MELODEE_ID, "FM-1_337"));
+    for (i = 0; i < 12; i++) app_frame(fm1_ms += 34);
+    for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == fe_ui_pal(1) || c == fe_ui_pal(2)) lit++; else if (c && c != fe_ui_pal(3)) other++; }
+    ok("the power-on is drawn, in the ink and its dims only", blits >= 2 && lit > 3000 && !other);
+    key(7, 1); ok("a key ends it", fe_boot_t == 0); audio(300); key(7, 0); ok("  and is heard, with no crow", peak > .05f && peak < 1.f); audio(3000); peak = 0; audio(300); ok("  let go: silence", peak < .001f);
+    btn(ID[PLAY_]); audio(50); ok("PLAY with no crow: it says so", fe_T.fe_say == fe_SAY_NO_CROW && !lg[0]);
+    btn(ID[GLO_]); btn(ID[GLO_]); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1); ok("  off until then", fe_page == fe_PG_SETUP);
+    uh_crow = 1; run(2000); ok("a crow is there: still nothing is sent to it", !lg[0]);
+    btn(ID[HOME_]); btn(ID[PLAY_]); run(1500); ok("PLAY: the tape is found and rolls", W.play && fe_T.rolling && !W.rec && W.resets == 1);
+    ok("  PLAY lit", fe_led_btn[PLAY_] == 2);
+    btn(ID[REC_]); run(3200); ok("REC: on the bar", W.rec && fe_T.rec); key(7, 1); run(600); key(7, 0); run(300); btn(ID[REC_]); run(3000); ok("  and out", !W.rec);
+    btn(ID[SEQ_]); run(3000); btn(ID[SEQ_]); run(3000); ok("SEQ twice: a loop of whole bars", W.loop && fe_T.loop);
+    hold(ID[SAVE_]); key(10, 1); key(10, 0); let(ID[SAVE_]); audio(20); ok("SAVE held, the fifth black key: place 1", fe_S.p[0].set); enc(2, 5); run(200); ok("KNOB 1: SPD", fe_S.semi == 5 && W.speed > 1.3);
+    fm1_in.notes_pressed |= 1u << 8; run(80); ok("a tap on STOP shorter than a frame: down and up again", !fe_T.brake);
+    hold(ID[SAVE_]); btn(ID[OD_]); let(ID[SAVE_]); audio(20); ok("SAVE held, OCT-: undone", fe_S.semi == 0);
+    midi_in_q[mi_w % (sizeof midi_in_q / sizeof *midi_in_q)] = 0xFC00u | 0xFu; midi_in_time[mi_w % (sizeof midi_in_q / sizeof *midi_in_q)] = 0; mi_w++; audio(60); ok("MIDI Stop stops the tape", !W.play && !fe_T.rolling);
+    btn(ID[REC_]); run(300); ok("REC from a stop", W.rec); app_quiet(); audio(60); ok("an update begins: W/ stops recording at once", !W.rec && !W.play);
+    btn(ID[REC_]); run(300); ok("recording again", W.rec); uh_crow = 0; run(400); ok("the cable out: Ferric knows", !fe_T.rec && !fe_T.rolling); run(2200); ok("  and crow ended it by itself", !W.rec);
+    ok("no line crow wouldn't know, none too many", !W.unknown && !W.cleared && W.ii_most <= 14 && has("fw=metro.init"));
+    app_uboot_screen("UPDATE", 0); ok("nothing written to flash", writes == 0);
+    printf("     .. %u ii calls waiting at most\n", (unsigned)W.ii_most); printf(bad ? "FAILED\n" : "all passed\n"); return bad;
+}

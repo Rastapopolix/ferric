@@ -127,7 +127,7 @@ static int act(cmd_t *q)                                       /* 0: not yet */
 {
     if (!wire_room(calls(q->c))) return 0;
     switch (q->c) {
-    case C_PLAY: roll(!T.rolling); break;
+    case C_PLAY: roll(q->v ? q->v == 1 : !T.rolling); break;   /* (0 the other way; 1 roll, 2 stop: twice is once) */
     case C_REC:
         if (T.rec) { rec_off(); break; }
         if (!levels_set()) return 0;                           /* (ERASE must have arrived before the tape is touched) */
@@ -196,6 +196,7 @@ static void lost(int why)                                      /* no crow, or no
 static void take(int c, int v)
 {
     if (c <= C_NONE || c >= C_COUNT || value(c, v)) return;
+    if (c == C_STOP) { uint32_t i; for (i = 0; i < C_COUNT; i++) pend[i] = 0; T.wait = 0; dr = dw; first.c = C_NONE; if (T.link == LINK_TAPE && T.rolling) later(C_PLAY, 2); return; }
     if (c == C_BRAKE) { T.brake = v && T.rolling; return; }
     if ((c == C_GO || c == C_KEEP) && (v < 0 || v >= NPLACE)) return;
     if (c == C_ALONG && !v) return;
@@ -264,8 +265,8 @@ void tape_pulse_in(uint32_t ms)
     bar_t = bar_len / 96.f * (float)pc;
 }
 /* a machine's Start rolls the tape and its Stop stops it, once the tape is in use. Neither ever records */
-void tape_start_in(int rewind) { if (rewind) pc = 95; if (T.link == LINK_TAPE && !T.rolling) later(C_PLAY, 0); }
-void tape_stop_in(void) { if (T.link == LINK_TAPE && T.rolling) later(C_PLAY, 0); }
+void tape_start_in(int rewind) { if (rewind) pc = 95; if (T.link == LINK_TAPE && !T.rolling) later(C_PLAY, 1); }
+void tape_stop_in(void) { if (T.link == LINK_TAPE && T.rolling) later(C_PLAY, 2); }
 static void clock(float tu)
 {
     if (ext_left) { ext_left = ext_left > (uint32_t)tu ? ext_left - (uint32_t)tu : 0; if (!ext_left) { ext_have = 0; bar_t = 0; } }

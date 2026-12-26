@@ -4,10 +4,11 @@ The FM-1 as the remote, the map and the memory of a W/ in its Tape engine, over 
 GPL-3.0-only. To go on Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments). W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps; none of their code is here.
 
-**Status: the engine, the voice, the panel and the screen, to play in a browser. There is no FM-1 build and nothing
-to install.** It has only met a stand-in tape, never a crow, a W/ or an FM-1.
+**Status: v0.1-dev, a test build. It has never run on an FM-1, and has only met a stand-in tape, never a crow or a W/.** The whole
+firmware is booted and played on a PC by its tests. Nothing is saved: places are gone at power-off.
 
     ./test.sh             the tests; python3 tools/sheet.py then lays out every screen in build/sheet.png
+    ./build.sh            the FM-1 package (JieLi's toolchain and SDK, or let GitHub build it: Actions, the run's artifact)
     web/build.sh          the page to play it on, one file: build/ferric.html (clang, wasm-ld)
     tests/page_test.py    that page in a browser (Playwright)
 
@@ -19,6 +20,7 @@ to install.** It has only met a stand-in tape, never a crow, a W/ or an FM-1.
 | `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
 | `src/web.c`, `web/page.html` | the browser. `web/shell.js` is the same file in Rinse, Insular and Carpincho |
+| `app/app.c` | the FM-1: the hooks of Tessera's platform (`tessera/`, a pinned commit) |
 | `web/wtape.c` | the stand-in crow and W/, for the browser and the tests; never in the firmware |
 
 The audio owns the engine and all output. The panel asks through `tape_cmd`.
@@ -28,7 +30,7 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 - Recording begins only with REC. UNDO, PLAY, a place, power-on or a machine's Start never begin it.
 - A jump ends the recording first. A placed loop turns it off for the jump and on again.
 - REC waits until ERASE has reached W/. ERASE is 0 at power-on: the first take is laid over what is there, not in place of it.
-- STOP ends it. If the cable comes out, crow ends it by itself within two seconds.
+- STOP ends it. If the cable comes out, crow ends it by itself within about two seconds. An update stops it at once.
 
 ## The panel
 | | |
@@ -48,4 +50,9 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 - Whether `loop_scale` counts from the loop's first length or its last. Ferric asks W/ for the loop after, so it is right either way.
 - STOP pressed on W/'s own panel isn't noticed: the place stays right, PLAY's light would not.
 
-Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`: reserved. No SysEx mark, no flash sector.
+Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`. No SysEx mark, no flash sector.
+
+## To put it on an FM-1
+It goes on with any installer that takes a file for the FM-1, such as Tessera's, and Tessera or any other firmware goes back the same way.
+OCT- and OCT+ held for 5 s open the update entry if nothing else answers. USB HOST is off at power-on: GLO twice, KNOB 1. **PLAY stops the script on crow
+until crow's next power-on. Try it on tape you don't mind losing.**
