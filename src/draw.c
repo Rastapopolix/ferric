@@ -1,7 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * 120 x 120 dots in Tessera's Mono look: its face, its knobs. Part of ui.c. fb's bytes: 0 ground, 1 ink, 2 dim, 3 faint, 7 the accent */
 #include "mo_font.h"
-uint8_t fb[120 * 120] FE_POOL;
+#ifdef FE_WIDE                                                 /* the site's: its first picture is wider than an FM-1 */
+#define FBW fb_w
+#define FBH fb_h
+static int fb_w = 120, fb_h = 120;
+#else
+#define FBW 120
+#define FBH 120
+#endif
+uint8_t fb[FE_FB] FE_POOL;
 static float tt;                                               /* seconds, a thirtieth a picture */
 static float knob_t[4];
 static uint8_t save_on;
@@ -15,7 +23,7 @@ static int fl(float v) { int i = (int)v; return v < (float)i ? i - 1 : i; }
 static int rd(float v) { return fl(v + 0.5f); }
 static float fsin(float a) { return turn_sin(a * 0.15915494f); }
 static float fcos(float a) { return fsin(a + 1.5707963f); }
-static void px(int x, int y, int c) { if (x >= 0 && y >= 0 && x < 120 && y < 120) fb[y * 120 + x] = (uint8_t)c; }
+static void px(int x, int y, int c) { if (x >= 0 && y >= 0 && x < FBW && y < FBH) fb[y * FBW + x] = (uint8_t)c; }
 static void fill(int x, int y, int w, int h, int c) { int i, j; for (j = 0; j < h; j++) for (i = 0; i < w; i++) px(x + i, y + j, c); }
 static void frame(int x, int y, int w, int h, int c) { fill(x, y, w, 1, c); fill(x, y + h - 1, w, 1, c); fill(x, y, 1, h, c); fill(x + w - 1, y, 1, h, c); }
 static int tw(const char *s) { int n = 0; while (s[n]) n++; return n ? n * 6 - 1 : 0; }

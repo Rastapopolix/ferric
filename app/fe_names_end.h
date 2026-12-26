@@ -1,4 +1,5 @@
 /* Made by tools/names.py */
+#undef ABOUT_QR
 #undef A_AT
 #undef A_END
 #undef A_START
@@ -46,6 +47,9 @@
 #undef C_SNAP
 #undef C_STOP
 #undef C_UNDO
+#undef FBH
+#undef FBW
+#undef FE_FB
 #undef II_MAX
 #undef INKN
 #undef K_1
@@ -111,6 +115,10 @@
 #undef TAPE_S
 #undef TO
 #undef TU
+#undef UV_HUB
+#undef UV_INSTALL
+#undef UV_PANEL
+#undef UV_WIDE
 #undef Vo
 #undef WK
 #undef Y0
@@ -121,6 +129,7 @@
 #undef Z_LOOP
 #undef about
 #undef about_n
+#undef about_qr
 #undef about_t
 #undef act
 #undef alive_t

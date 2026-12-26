@@ -1,4 +1,5 @@
 /* Made by tools/names.py: Ferric's own names, so that none meets the platform's in the one unit */
+#define ABOUT_QR fe_ABOUT_QR
 #define A_AT fe_A_AT
 #define A_END fe_A_END
 #define A_START fe_A_START
@@ -95,6 +96,10 @@
 #define SAY_SHORT fe_SAY_SHORT
 #define SRr fe_SRr
 #define T fe_T
+#define UV_HUB fe_UV_HUB
+#define UV_INSTALL fe_UV_INSTALL
+#define UV_PANEL fe_UV_PANEL
+#define UV_WIDE fe_UV_WIDE
 #define Vo fe_Vo
 #define WK fe_WK
 #define Z_10M fe_Z_10M
@@ -103,6 +108,7 @@
 #define Z_LOOP fe_Z_LOOP
 #define about fe_about
 #define about_n fe_about_n
+#define about_qr fe_about_qr
 #define about_t fe_about_t
 #define act fe_act
 #define alive_t fe_alive_t

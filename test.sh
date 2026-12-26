@@ -13,6 +13,7 @@ gcc -g -O1 -Wall -Wno-unused-function -Wno-misleading-indentation -Wdouble-promo
 rm -rf build/shots; mkdir -p build/shots
 gcc -g -O2 -w -Isrc -Iweb -fsanitize=address,undefined tests/ui_test.c web/wtape.c build/tape.o build/wire.o build/synth.o -lm -o build/u
 ./build/u
+python3 tests/about_qr_test.py
 # then the whole firmware, with Tessera's platform (tessera/, build.sh fetches it): clang, Pillow
 [ -e tessera ] || { echo "no tessera/: the whole firmware is not tested"; exit 0; }
 gcc -g -O2 -w -c web/wtape.c -o build/wtape.o
