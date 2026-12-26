@@ -7,7 +7,7 @@
 #endif
 uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui_ink;
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
-enum { NINK = 8 };
+enum { NINK = 9 };
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
 static float msg_t, boot_t, about_t; static uint8_t about_n;   /* ABOUT: 0 the mark, 1 the words, 2 the manual's code */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -19,7 +19,7 @@ static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "shore.c"
 
 /* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
-static const char *const INKN[NINK] = {"GREEN", "YELLW", "WHITE", "BLUE", "TURQ", "PINK", "LILAC", "ORANG"};
+static const char *const INKN[NINK] = {"PINK", "YELLW", "WHITE", "BLUE", "TURQ", "HOT", "LILAC", "ORANG", "GREEN"};   /* the first is Ferric's own; HOT: hot pink */
 static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 {
     uint32_t o = 0; int k;
@@ -28,8 +28,8 @@ static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 }
 uint32_t ui_rgb(int i)
 {
-    static const uint32_t C[2][NINK] = {{0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028},
-                                        {0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08}};
+    static const uint32_t C[2][NINK] = {{0xFFB0D8, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x60FF80},
+                                        {0x8C102E, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08, 0x105422}};
     const uint32_t c = C[ui_day & 1][ui_ink % NINK], g = ui_day ? 0xECE8DCu : 0u;
     i &= 7;
     return !i ? g : i == 2 ? shade(c, g, ui_day ? 70 : 84) : i == 3 ? shade(c, g, ui_day ? 35 : 42) : c;
