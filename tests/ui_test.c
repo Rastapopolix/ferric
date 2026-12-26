@@ -20,11 +20,18 @@ static void check(void)
 static void press(int b) { ui_btn(b, 1); ms(2); ui_btn(b, 0); ms(2); }
 static void with_save(int b) { ui_btn(B_SAVE, 1); press(b); ui_btn(B_SAVE, 0); }
 static void shot(const char *n) { char p[80]; FILE *f; int i; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); if (!f) return; fprintf(f, "P6 120 120 255\n"); for (i = 0; i < 14400; i++) { uint32_t c = ui_rgb(fb[i]); fputc((int)(c >> 16), f); fputc((int)(c >> 8 & 255), f); fputc((int)(c & 255), f); } fclose(f); }
-static void boot(void) { tape_boot(44100); syn_boot(44100); wt_boot(); ui_boot(); ui_day = ui_ink = 0; ms(40); S.bpm = 120; }
+static void boot(void) { tape_boot(44100); syn_boot(44100); wt_boot(); ui_boot(); boot_t = 0; ui_day = ui_ink = 0; ms(40); S.bpm = 120; }
 static void quiet(void) { msg_t = 0; memset(knob_t, 0, sizeof knob_t); }
+static void boot_frames(void)                                  /* build/boot-N.bin: to lay beside the drawing it came from */
+{
+    static const float AT[] = {.1f, .35f, .5f, .7f, .9f, 1.1f, 1.2f, 1.45f, 1.9f}; char p[60]; FILE *f; int i, k;
+    for (i = 0; i < 9; i++) { for (k = 0; k < 14400; k++) fb[k] = 0; boot_view(AT[i]); sprintf(p, "build/boot-%d.bin", i); f = fopen(p, "wb"); fwrite(fb, 1, 14400, f); fclose(f); }
+}
 int main(void)
 {
     int i, j, k;
+    boot(); boot_frames(); boot_t = .001f; for (i = 0; i < 40; i++) check(); shot("power-on"); for (; i < 61; i++) check(); ok("the power-on is on for 2 s", boot_t > 0); for (; i < 70; i++) check(); ok("  and then over", boot_t == 0);
+    boot_t = .001f; ms(100); ui_key(7, 1); ok("a key ends it, and is heard", boot_t == 0 && held_[7]); ui_key(7, 0); boot_t = .5f; ui_enc(K_ALGO, 1); ok("  so does a knob", boot_t == 0); boot_t = .5f; press(B_PLAY); ok("  so does PLAY, which plays", boot_t == 0 && T.link == LINK_ASKING);
     boot(); W.plugged = 0; ms(40); quiet(); shot("no-crow"); W.plugged = 1; ms(40); shot("first");
     ok("PLAY from the panel", (press(B_PLAY), ms(1500), T.rolling && W.play));
     W.at = 62; ms(700); quiet(); shot("tape");
@@ -43,12 +50,12 @@ int main(void)
     ui_key(8, 1); ms(1000); ok("the fourth black key, held: the motor stops", W.speed == 0 && T.rolling); ui_key(8, 0); ms(600); ok("  let go: it starts", W.speed == 1);
     press(B_ARP); for (i = 0; i < 6; i++) { ui_key(WK[i * 2], 1); ms(140); ui_key(WK[i * 2], 0); } quiet(); shot("shore-rain"); press(B_REC); ms(2300); quiet(); shot("shore-boat"); press(B_REC); ms(2100);
     with_save(B_GLO); quiet(); shot("shore-day"); press(B_HOME); quiet(); shot("tape-day"); with_save(B_GLO);
-    press(B_GLO); ms(600); quiet(); shot("clock"); press(B_GLO); quiet(); shot("setup"); press(B_GLO); host_cpu = 23; shot("about");
+    press(B_GLO); ms(600); quiet(); shot("clock"); press(B_GLO); quiet(); shot("setup"); press(B_GLO); host_cpu = 23; ms(100); shot("about-first"); about_t = 5; shot("about-mark"); with_save(B_GLO); shot("about-mark-day"); with_save(B_GLO); ui_enc(K_1, 1); shot("about"); ok("ABOUT: the mark, KNOB 1 for the words", page == PG_ABOUT && about_n); ui_enc(K_1, -1); ok("  and back", !about_n);
     ui_btn(B_SAVE, 1); ui_enc(K_SELECT, -6); ok("SAVE and SELECT turn the pages; the place stays", page == PG_TAPE && sel == 0); quiet(); shot("tabs"); ui_btn(B_SAVE, 0);
     press(B_SEQ); ms(600); T.at = 5400 * SEC; ld_at = 21600; page = PG_SHORE; S.p[1].a = 5408 * SEC; shore_step(.03f); T.rolling = 0; ld_stars = 22; shot("shore-full-moon");
     /* every value beside every other, on every page */
     for (k = 0; k < PG_COUNT; k++) for (i = 0; i < 4; i++) {
-        boot(); T.link = LINK_TAPE; page = (uint8_t)k; for (j = 0; j < NPLACE; j++) { S.p[j].set = 1; S.p[j].a = j * 1200 * SEC; S.p[j].b = S.p[j].a + (j & 1 ? 44 * SEC : 3500 * SEC); }
+        boot(); T.link = LINK_TAPE; page = (uint8_t)k; about_n = i & 1; for (j = 0; j < NPLACE; j++) { S.p[j].set = 1; S.p[j].a = j * 1200 * SEC; S.p[j].b = S.p[j].a + (j & 1 ? 44 * SEC : 3500 * SEC); }
         for (j = 0; j < 130; j++) { int a, v = j;
             for (a = 0; a < 4; a++) { v = a == i ? j : (j * 37 + a * 11) % 130; if (k == PG_TAPE) { if (!a) S.semi = (int8_t)(v % 49 - 24); if (a == 1) S.erase = (uint8_t)(v % 101); if (a == 2) S.in = (uint8_t)(v % 101); if (a == 3) S.mon = (uint8_t)(v % 101); }
               if (k == PG_PLACES) { if (!a) S.p[sel].a = v * 83 * SEC + v * 7 * TU; if (a == 1) S.p[sel].b = S.p[sel].a + (v < 3 ? 0 : v * v * SEC / 9); if (a == 2) S.p[sel].semi = (int8_t)(v % 49 - 24); if (a == 3) S.p[sel].rev = v & 1; }
@@ -59,7 +66,7 @@ int main(void)
             check(); } }
     boot(); { static const uint8_t WC[] = {C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_GO}; for (i = 0; i < 7; i++) for (j = 0; j < 16; j++) { T.wait = WC[i]; T.rec = T.marking = j & 1; T.link = LINK_TAPE; T.at = TAPE_END; T.rolling = 1; check(); } T.wait = 0; T.rec = T.marking = 0; }
     { static const char *const M[] = {"NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP", "KEYS: VOICE", "TEN MINUTES", "OCT +2", "KEPT"}; for (i = 0; i < 10; i++) { say_(M[i]); check(); } msg_t = 0; }
-    for (i = 0; i < 4; i++) { T.link = (uint8_t)i; crow_here = i > 0; check(); }
+    for (i = 0; i < 4; i++) { T.link = (uint8_t)i; crow_here = i > 0; for (j = 0; j < 160; j++) check(); }
     printf("     %d pictures\n", pics); ok("every value on every page: no word squeezed, touching or off the screen", !clash);
     { static const uint32_t OKC[] = {0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0, 0xECE8DC}; int no = 0;
       for (ui_day = 0; ui_day < 2; ui_day++) for (ui_ink = 0; ui_ink < NINK; ui_ink++) for (i = 0; i < 8; i++) { int in = i == 2 || i == 3; for (j = 0; j < 17; j++) in |= ui_rgb(i) == OKC[j]; no += !in; } ok("only Tessera's colours", !no); ui_day = ui_ink = 0; }

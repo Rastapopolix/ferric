@@ -9,10 +9,12 @@ uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
 enum { NINK = 8 };
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
-static float msg_t; static char msg[16]; static uint32_t said_;
+static float msg_t, boot_t, about_t; static uint8_t about_n;   /* ABOUT: 0 the mark, 1 the words */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "draw.c"
+#include "boot.c"
+#include "mark.h"
 #include "shore.c"
 
 /* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
@@ -84,11 +86,13 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = 0; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
+    boot_t = .001f; about_t = 0; about_n = 0;
 }
 static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
 void ui_key(int k, int down)
 {
     int i;
+    boot_t = 0;
     for (i = 0; i < 11; i++) if (BK[i] == k) {
         held_[k] = (uint8_t)down;
         if (i == 3) { tape_cmd(C_BRAKE, down); return; }
@@ -104,6 +108,7 @@ void ui_key(int k, int down)
 }
 void ui_btn(int b, int down)
 {
+    boot_t = 0;
     if (b == B_SAVE) { save_on = (uint8_t)down; return; }
     if (!down) return;
     if (save_on) switch (b) {
@@ -118,7 +123,7 @@ void ui_btn(int b, int down)
     case B_EDIT: page = PG_PLACES; break;
     case B_ENV: page = PG_VOICE; break;
     case B_ARP: page = PG_SHORE; break;
-    case B_GLO: page = page == PG_CLOCK ? PG_SETUP : page == PG_SETUP ? PG_ABOUT : PG_CLOCK; break;
+    case B_GLO: page = page == PG_CLOCK ? PG_SETUP : page == PG_SETUP ? PG_ABOUT : PG_CLOCK; about_t = 0; about_n = 0; break;
     case B_SEL: go_(sel); break;
     case B_SEQ: tape_cmd(C_MARK, 0); break;
     case B_PLAY: tape_cmd(C_PLAY, 0); break;
@@ -136,11 +141,13 @@ void ui_enc(int e, int d)
     static const char *const ZN[NZOOM] = {"CLOSE", "A MINUTE", "TEN MINUTES", "THE TAPE"};
     int k = e - K_1;
     if (!d) return;
+    boot_t = 0;
     d = lim_(d, -21, 21);
     if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_COUNT - 1); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
     if (e == K_PRESETS) { tape_cmd(C_ALONG, d); return; }
     if (k < 0 || k > 3) return;
+    if (page == PG_ABOUT) { if (!k) about_n = d > 0; return; }   /* right: the words; left: the mark */
     knob_t[k] = 0.9f;
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
@@ -220,10 +227,12 @@ static void map_view(void)
 }
 static void first_words(void)                                  /* before the tape is found: what to do */
 {
-    if (!crow_here) { mid("NO CROW ON USB", 60, 1); mid("GLO TWICE:", 76, 2); mid("TURN HOST ON", 86, 2); return; }
-    if (T.link == LINK_NONE) { mid("W/ DIDN'T ANSWER", 60, 1); mid("SET IT TO TAPE,", 76, 2); mid("THEN PRESS PLAY", 86, 2); return; }
-    mid("SET W/ TO TAPE,", 60, 1); mid("THEN PRESS PLAY", 70, 1);
-    mid("PLAY STOPS THE", 86, 2); mid("SCRIPT ON CROW", 96, 2);
+    const int other = (int)(tt * .4f) & 1;                     /* two lines under the tape, by turns */
+    strip(1.f);
+    if (!crow_here) { mid("NO CROW ON USB", 54, 1); mid("GLO TWICE: HOST ON", 95, 1); return; }
+    mid(T.link == LINK_NONE ? "W/ DIDN'T ANSWER" : "SET W/ TO TAPE", 54, 1);
+    if (T.link == LINK_NONE) mid(other ? "THEN PRESS PLAY" : "SET IT TO TAPE", 95, 1);
+    else mid(other ? "CROW'S SCRIPT STOPS" : "THEN PRESS PLAY", 95, other ? 2 : 1);
 }
 static void places_view(void)
 {
@@ -255,6 +264,16 @@ static void setup_view(void)
     text("CROW", 3, 56, 2); text(crow_here ? "HERE" : host_on ? "NOT FOUND" : "HOST IS OFF", 33, 56, 1);
     text("W/", 3, 70, 2); text(T.link == LINK_TAPE ? "ON TAPE" : T.link == LINK_NONE ? "NO ANSWER" : T.link == LINK_ASKING ? "ASKING" : "NOT ASKED YET", 33, 70, 1);
     text("LOOP", 3, 84, 2); text(S.mark == MARK_LIVE ? "AS THE HEAD" : "PUT THERE", 33, 84, 1); text(S.mark == MARK_LIVE ? "PASSES" : "AFTER: A JUMP", 33, 94, 1);
+}
+static void mark_view(void)
+{
+    uint32_t i = 0; int n = 0, k;
+    while (i < sizeof MARK && n < 120 * 120) {
+        const uint8_t c = MARK[i++]; int left = c < 128 ? c + 1 : c - 126;
+        for (; left; left--) { const uint8_t b = MARK[i]; for (k = 0; k < 8; k += 2) if (n < 120 * 120) fb[n++] = b >> k & 3; if (c < 128) i++; }
+        if (c >= 128) i++;
+    }
+    if (about_t < 3.f && !save_on) { fill(0, 112, 120, 8, 0); mid("KNOB 1 > BUILD", 113, 2); }   /* (then the tape's scale) */
 }
 static void about(void)
 {
@@ -307,6 +326,11 @@ void ui_draw(void)
 #endif
     for (i = 0; i < 120 * 120; i++) fb[i] = 0;
     shore_step(dt);
+    lights();
+    if (boot_t > 0) { boot_view(boot_t); boot_t += dt; if (boot_t >= BOOT_S) boot_t = 0; return; }
+    if (page == PG_ABOUT) about_t += dt; else about_t = 0;
+    if (about_t > 99.f) about_t = 99.f;
+    if (page == PG_ABOUT && !about_n) { mark_view(); if (save_on) foot(page); return; }
     dials();
     switch (page) {
     case PG_TAPE: if (T.link == LINK_TAPE) map_view(); else first_words(); break;
@@ -318,5 +342,4 @@ void ui_draw(void)
     default: about(); break;
     }
     head(); foot(page);
-    lights();
 }

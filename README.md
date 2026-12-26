@@ -15,7 +15,8 @@ to install.** It has only met a stand-in tape, never a crow, a W/ or an FM-1.
 | --- | --- |
 | `src/tape.c` | where the head is, loops, places, SNAP, UNDO, the clock |
 | `src/wire.c` | the lines to crow, their ration, crow's answers |
-| `src/ui.c`, `draw.c`, `shore.c` | the panel, the screens, and SHORE: the tape as Tessera's landscape |
+| `src/ui.c`, `draw.c`, `shore.c`, `boot.c` | the panel, the screens, SHORE (the tape as Tessera's landscape), the power-on |
+| `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
 | `src/web.c`, `web/page.html` | the browser. `web/shell.js` is the same file in Rinse, Insular and Carpincho |
 | `web/wtape.c` | the stand-in crow and W/, for the browser and the tests; never in the firmware |
