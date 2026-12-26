@@ -41,6 +41,8 @@ jobs:
         run: |
           set -o pipefail
           python3 tessera/tools/build.py --app . 2>&1 | tee build.log
+          echo "::notice title=The build::$(tail -n 14 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - run: node tests/package_test.mjs "$(ls tessera/build/ferric*.fwsc | head -1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
