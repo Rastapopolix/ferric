@@ -75,6 +75,16 @@ int main(void)
     { int e, cl[3], fish = 0; boot(); page = PG_SHORE; for (e = 0; e < 3; e++) { S.erase = (uint8_t)(e * 50); for (i = 0; i < 200; i++) shore_sky(.03f); for (i = 0; i < FE_FB; i++) fb[i] = 0; shore_clouds(); for (cl[e] = i = 0; i < FE_FB; i++) cl[e] += fb[i] != 0; check(); }   /* ERASE's clouds */
       ok("clouds: none at ERASE 0, more at 50, most at 100", !cl[0] && cl[1] > 60 && cl[2] > cl[1] * 3 / 2);
       S.erase = 0; ld_at = (float)((T.loop ? T.a : T.at) / TU) * 0.004f; for (i = 0; i < 90; i++) { shore_sky(.03f); fish |= fish_ != 0; } e = fish; T.went++; for (i = 0; i < 90; i++) { shore_sky(.03f); fish |= fish_ > 0; check(); } ok("a fish: only once the tape has landed on a place, and gone again", !e && fish && fish_ == 0); }
+    /* help: OCT+ held. Every card fits; what is touched does nothing, to the tape least of all; a tap is still the octave */
+    { static char w[H_LINES][H_WIDE + 1]; int id, n = 0, wrong = 0, p0;
+      boot(); for (j = 0; j < PG_COUNT; j++) for (id = 0; id < 37; id++) { if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; page = (uint8_t)j; { card_t c = card(id); n++; if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s, page %d\n", c.name, j); } } help_ = (uint8_t)id; octu_ = 1; check(); octu_ = 0; }
+      printf("     %d help cards\n", n); ok("every help card fits", !wrong); help_ = 0; page = PG_TAPE;
+      press(B_PLAY); ms(2500); S.p[0].set = 1; S.p[0].a = 30 * SEC; S.p[0].b = 34 * SEC; ms(50); quiet();
+      { __typeof__(S) was = S; const int32_t at = T.at; const int went = (int)T.went, ink = ui_ink; ui_btn(B_OCTU, 1); for (i = 0; i < 14; i++) { ui_draw(); } ok("OCT+ held: help", h_show() && !help_); shot("help");
+        for (i = 0; i < K_COUNT; i++) { ui_enc(i, 5); ms(30); if (i == K_2) shot("help-knob"); } for (i = 0; i < B_COUNT; i++) if (i != B_OCTU) { press(i); ms(60); } for (i = 0; i < 27; i++) { ui_key(i, 1); ms(20); ui_key(i, 0); }
+        ui_btn(B_REC, 1); ui_key(8, 1); ui_btn(B_OCTU, 0); ui_btn(B_REC, 0); ui_key(8, 0); ms(2600); p0 = 0; for (i = 0; i < 27; i++) p0 += held_[i];
+        ok("  nothing touched does anything: no recording, no jump, no note", !memcmp(&was, &S, sizeof S) && T.rolling && !T.rec && !W.rec && !T.wait && !T.loop && !T.marking && !T.brake && (int)T.went == went && T.at > at && !p0 && page == PG_TAPE && !keys_tape && !ui_day && ui_ink == ink && !save_on && !oct_); }
+      press(B_OCTU); ok("  tapped: the keys an octave up", oct_ == 1); press(B_OCTD); with_save(B_OCTU); ok("  SAVE and OCT+: the ink, not the octave", ui_ink == 1 && !oct_); press(B_GLO); quiet(); shot("glo-1"); press(B_PLAY); ms(2500); }
     /* anything pressed, any order */
     { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
     puts(bad ? "FAILED" : "all passed"); return bad;
