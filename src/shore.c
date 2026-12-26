@@ -102,7 +102,7 @@ static int gate(int sec)                                       /* the flattest l
 static int32_t land_sky(int32_t x, int sec)                    /* with its terrace, only ever above the land */
 {
     int32_t h = land_sky0(x, (uint32_t)sec), d, q, w; int g = gate(sec);
-    if (!gate_[g].el) return h;
+    if (!gate_[g].el || gate_[g].el == LE_LAST) return h;
     q = gate_[g].x; w = LAND_PIC[gate_[g].el][1]; d = x < q ? q - x : x > q + w - 1 ? x - q - w + 1 : 0;
     return d > 3 || h > (int32_t)gate_[g].p - d ? h : (int32_t)gate_[g].p - d;
 }
@@ -141,15 +141,17 @@ static void land_thing(int el, int gx)
     }
     if (lamp) fill(gx + 4, gy + 3, 3, 1, 1);
 }
-static void land_last(int gx)                                  /* he plays, riding on; the ox's tail goes now and then */
+static void land_last(int gx)                                  /* on the near bank, so the hills are far behind him; the ox's tail goes now and then */
 {
-    int r, c, gy = land_top(gx + LASTW / 2) + 1 - LASTH, flick = (int)(tt * 3.f) % 14; const int by = gy + LASTH - 1; char k;
-    if (gx >= 120 || gx <= -LASTW) return;
-    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, 3, 0);
-    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if ((k = LAND_LAST[r][c]) == '#' || k == 'o') {
-        int y = LH + by - (gy + r) + 1, sh = ((int)ld_rip + (LASTH - 1 - r) / 2) % 3 - 1;
-        px(gx + c, gy + r, k == 'o' ? 2 : 1); if (!((gx + c + y) & 1) && y < 107) px(gx + c + sh, y, 3);
+    int r, c, x, y, gy = 104 - LASTH, flick = (int)(tt * 3.f) % 14; char k;
+    if (gx >= 120 + 18 || gx <= -LASTW) return;
+    for (x = gx - 18 < 0 ? 0 : gx - 18; x < 120; x++) {         /* the bank: it comes with him, and goes on */
+        int d = x - gx + 18, h = d < 15 ? d / 3 : 5 - (land_sin(x * 5 - gx * 5) > 90 && d > 60), y0 = 108 - h;
+        fill(x, y0 - 1, 1, 109 - y0, 0); px(x, y0, 1); for (y = y0 + 2; y < 108; y++) if (!((x - gx + y * 2) & 3)) px(x, y, 2);
+        if (d > 8 && (d * 7) % 23 < 2) px(x, y0 - 1, 2);
     }
+    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, r < LASTH - 1 ? 3 : 1, 0);
+    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if ((k = LAND_LAST[r][c]) == '#' || k == 'o') px(gx + c, gy + r, k == 'o' ? 2 : 1);
     if (flick == 1 || flick == 3) for (r = 0; r < 3; r++) px(gx + 1 - r, gy + 21 + (r > 1), 1);
 }
 static void shore_view(void)
@@ -181,7 +183,7 @@ static void shore_view(void)
         if (y0 < LH) px(x, y0, 2);
         for (y = y0 + 1 + (((x + at) ^ y0) & 1); y < LH; y += 2) px(x, y, 2);
     }
-    for (i = 0; i < 2; i++) { int q = at / 120 + i, g = gate(q); if (gate_[g].el == LE_LAST) land_last(gate_[g].x + i * 120 - at % 120); else if (gate_[g].el) land_thing(gate_[g].el, gate_[g].x + i * 120 - at % 120); }
+    for (i = 0; i < 2; i++) { int q = at / 120 + i, g = gate(q); if (gate_[g].el && gate_[g].el != LE_LAST) land_thing(gate_[g].el, gate_[g].x + i * 120 - at % 120); }
     fill(0, LH, 120, 1, 1);
     for (i = 0, y = LH + 3; i < 6; i++, y += 4) { int w = 7 - i, sh = ((int)ld_rip + i) % 3 - 1; for (x = 0; x < w; x += 2) px(mx - w / 2 + x + sh, y, 2); }
     for (i = 0; i < 8; i++) if (drop_[i].r > 0) {
@@ -200,4 +202,5 @@ static void shore_view(void)
         }
         if (T.rec) { for (r = 0; r < 3; r++) px(bx + 16 + (r & 1), by + 8 + r * 2, 7); }
     }
+    for (i = 0; i < 2; i++) if (land_el(at / 120 + i) == LE_LAST) land_last(gate_[gate(at / 120 + i)].x + i * 120 - at % 120);
 }
