@@ -1,0 +1,14 @@
+#!/bin/sh
+# the engine against the stand-in tape, and the rules that keep a tape safe (gcc, Python)
+set -e
+cd "$(dirname "$0")"; mkdir -p build
+python3 tests/safe_test.py
+gcc -g -O1 -Wall -Wextra -Wdouble-promotion -Wno-misleading-indentation -Isrc -fsanitize=address,undefined -c src/tape.c -o build/tape.o
+gcc -g -O1 -Wall -Wextra -Wdouble-promotion -Wno-misleading-indentation -Isrc -fsanitize=address,undefined -c src/wire.c -o build/wire.o
+gcc -g -O2 -w -Isrc -Iweb -fsanitize=address,undefined tests/test.c web/wtape.c build/tape.o build/wire.o -lm -o build/t
+./build/t
+gcc -g -O1 -Wall -Wextra -Wno-misleading-indentation -Wno-implicit-fallthrough -Isrc -fsanitize=address,undefined -c src/synth.c -o build/synth.o
+gcc -g -O1 -Wall -Wno-unused-function -Wno-misleading-indentation -Isrc -c src/ui.c -o build/ui.o
+mkdir -p build/shots
+gcc -g -O2 -w -Isrc -Iweb -fsanitize=address,undefined tests/ui_test.c web/wtape.c build/tape.o build/wire.o build/synth.o -lm -o build/u
+./build/u

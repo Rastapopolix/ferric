@@ -1,0 +1,50 @@
+# Ferric, v0.1-dev
+
+The FM-1 as the remote, the map and the memory of a W/ in its Tape engine, over a monome crow. For the M-VAVE FM-1.
+GPL-3.0-only. To go on Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
+Instruments). W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps; none of their code is here.
+
+**Status: the engine, the voice, the panel and the screen, to play in a browser. There is no FM-1 build and nothing
+to install.** It has only met a stand-in tape, never a crow, a W/ or an FM-1.
+
+    ./test.sh             the tests; python3 tools/sheet.py then lays out every screen in build/sheet.png
+    web/build.sh          the page to play it on, one file: build/ferric.html (clang, wasm-ld)
+    tests/page_test.py    that page in a browser (Playwright)
+
+| File | |
+| --- | --- |
+| `src/tape.c` | where the head is, loops, places, SNAP, UNDO, the clock |
+| `src/wire.c` | the lines to crow, their ration, crow's answers |
+| `src/ui.c`, `draw.c`, `shore.c` | the panel, the screens, and SHORE: the tape as Tessera's landscape |
+| `src/synth.c` | the white keys' voice, to play and record |
+| `src/web.c`, `web/page.html` | the browser. `web/shell.js` is the same file in Rinse, Insular and Carpincho |
+| `web/wtape.c` | the stand-in crow and W/, for the browser and the tests; never in the firmware |
+
+The audio owns the engine and all output. The panel asks through `tape_cmd`.
+
+## What keeps a tape safe
+- The call that wipes a tape is nowhere in the firmware; a test looks for it.
+- Recording begins only with REC. UNDO, PLAY, a place, power-on or a machine's Start never begin it.
+- A jump ends the recording first. A placed loop turns it off for the jump and on again.
+- REC waits until ERASE has reached W/. ERASE is 0 at power-on: the first take is laid over what is there, not in place of it.
+- STOP ends it. If the cable comes out, crow ends it by itself within two seconds.
+
+## The panel
+| | |
+| --- | --- |
+| PLAY, REC, SEQ | roll or stop; record; mark a loop (start, end, off). With SNAP they wait for the bar, pressed twice they don't |
+| KNOB 1-4 | SPD, ERASE, IN, MON on TAPE; else what the page shows |
+| SELECT, SEL | choose a place, go to it. SAVE held: turn the pages, keep the place |
+| ALGORITHM, PRESETS | how much tape is shown; along it, a second or a loop's length a click |
+| Black keys 1-4 | REVERSE, HALF, DOUBLE (the loop's length), STOP while held |
+| Black keys 5-11 | places 1-7; SAVE held: keep. Place 8 has no key: SELECT and SEL |
+| White keys, OCT | the voice; LFO: they turn the tape's speed, C4 normal. Naturals only: the black keys are taken |
+| HOME, EDIT, ENV, ARP, GLO | TAPE, PLACES, VOICE, SHORE, then CLOCK, SETUP, ABOUT |
+| FX, or SAVE + OCT- | UNDO. SAVE + OCT+ the ink, SAVE + GLO day or night |
+
+## Not known yet
+- How a loop is best marked on a real W/: LIVE, as the head passes, or PUT there after, which jumps. Both are built (SETUP, MARK).
+- Whether `loop_scale` counts from the loop's first length or its last. Ferric asks W/ for the loop after, so it is right either way.
+- STOP pressed on W/'s own panel isn't noticed: the place stays right, PLAY's light would not.
+
+Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`: reserved. No SysEx mark, no flash sector.

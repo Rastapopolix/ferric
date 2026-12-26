@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The engine and its lines against the stand-in tape: test.sh */
+#include "ferric.h"
+#include "wtape.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static char lg[60000]; static int bad;
+static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
+static float tone_f; static double worst; static int track;
+static void ms(double m)                                       /* the FM-1 and the rack, a block at a time */
+{
+    static double left; static uint32_t t; float in[32]; uint8_t b[65]; uint32_t n; int i;
+    for (left += m * 44.1; left >= 32; left -= 32) {
+        crow_here = (uint8_t)W.plugged;
+        tape_block(32);
+        while ((n = wire_take(b, 64))) { if (W.plugged) wt_line(b, n); b[n] = 0; if (strlen(lg) + n < sizeof lg) strcat(lg, (char *)b); }
+        for (i = 0; i < 32; i++) in[i] = tone_f > 0 ? .5f * sinf((float)(t++ % 44100) * tone_f * 6.2831853f / 44100.f) : 0;
+        wt_run(in, 0, 32);
+        while ((n = wt_say(b, 64))) wire_in(b, n);
+        if (track && W.play) { double e = fabs(T.at / (double)SEC - W.at); if (W.loop && W.b > W.a) e = fmin(e, fabs(e - (W.b - W.a))); if (e > worst) worst = e; }
+    }
+}
+static void fresh(void) { tape_boot(44100); wt_boot(); lg[0] = 0; track = 0; worst = 0; tone_f = 0; ms(20); S.bpm = 120; }   /* a bar: 2 s */
+static void c(int k, int v) { tape_cmd(k, v); ms(1); }
+static int near_(double a, double b, double e) { return fabs(a - b) <= e; }
+static double at(void) { return T.at / (double)SEC; }
+static int count(const char *w) { int n = 0; const char *p = lg; while ((p = strstr(p, w))) { n++; p++; } return n; }
+int main(void)
+{
+    int i, m; char t[120];
+    /* nothing until it is used, and what comes first */
+    fresh(); ms(3000); c(C_SEMI, 3); c(C_ERASE, 50); c(C_UNDO, 0); ms(500); ok("nothing is sent to crow until the tape is used", !lg[0] && S.erase == 0 && S.semi == 3);
+    fresh(); W.at = 100; c(C_PLAY, 0); ms(1500); ok("PLAY: crow made ready, the tape found where it was, and rolling", W.resets == 1 && T.link == LINK_TAPE && W.play && T.rolling && near_(W.at, at(), .005) && W.at > 100.5);
+    ok("  not recording", !W.rec && !T.rec && !count("record(1)"));
+    ok("  its levels as they are here", W.erase == 0 && W.in == 1 && W.mon == 1 && !W.unknown);
+    fresh(); W.plugged = 0; ms(10); c(C_PLAY, 0); ok("no crow: it says so", T.say == SAY_NO_CROW && !T.rolling); W.plugged = 1;
+    fresh(); W.tape = 0; c(C_REC, 0); ms(4000); ok("W/ not on TAPE: NO TAPE, nothing rolls or records", T.say == SAY_NO_TAPE && T.link == LINK_NONE && !T.rolling && !T.rec && !count("record(1)"));
+    W.tape = 1; c(C_PLAY, 0); ms(2500); ok("  switched to TAPE and asked again: it plays", T.link == LINK_TAPE && W.play);
+    /* the place, for ten minutes of fuss */
+    fresh(); W.late = .002; W.jitter = .004; c(C_SNAP, 0); c(C_PLAY, 0); ms(1500); track = 1; ms(5000); sprintf(t, "the head's place, played straight: within %.1f ms", worst * 1000); ok(t, worst < .012);
+    c(C_SEMI, 7); ms(2000); c(C_SEMI, -12); ms(3000); c(C_REV, 0); ms(1500); ok("SPEED and REVERSE reach W/", near_(W.speed, -.5, .001)); c(C_REV, 0); c(C_SEMI, 0); ms(500); sprintf(t, "  and the place through them: within %.1f ms", worst * 1000); ok(t, worst < .03);
+    fresh(); W.clock = 1.002; c(C_PLAY, 0); ms(1500); worst = 0; track = 1; ms(20000); sprintf(t, "  and with W/'s clock 0.2 %% off for 20 s: within %.1f ms", worst * 1000); ok(t, worst < .008);
+    W.at = 60; ms(600); track = 1; worst = 0; ms(1000); ok("moved on W/'s own panel: found again", worst < .015);
+    fresh(); W.at = 0; c(C_PLAY, 0); ms(1000); c(C_BRAKE, 1); ms(1000); ok("STOP held: the motor slows to nothing", near_(W.speed, 0, .001) && T.rolling); c(C_BRAKE, 0); ms(700); ok("  let go: up to speed", near_(W.speed, 1, .001));
+    ok("  a slowing motor is not a flood of ii calls", W.ii_most <= 12 && !W.unknown);
+    /* SNAP: 120 BPM, a bar is 2 s */
+    fresh(); c(C_PLAY, 0); while (!T.rolling) ms(1); ms(500); c(C_REC, 0); ms(1300); ok("SNAP: REC waits for the bar", !T.rec && T.wait == C_REC); ms(300); ok("  and comes in on it", T.rec && W.rec && near_(at(), 2.08, .03));
+    c(C_REC, 0); c(C_REC, 0); ms(30); ok("  pressed twice: at once", !W.rec && !T.rec);
+    ok("  what was recorded can be drawn, the rest not", tape_heard(2) && !tape_heard(0) && !tape_heard(5));
+    c(C_PLAY, 0); ms(100); ok("  PLAY waits too", W.play); ms(2000); ok("  and stops on the bar", !W.play && !T.rolling);
+    /* loops, each way of marking, with a line that wavers */
+    for (m = 0; m < 2; m++) {
+        double e, w = 0; static const char *const N[] = {"live", "placed"};
+        for (i = 0; i < 6; i++) { fresh(); W.jitter = .003; S.mark = (uint8_t)m; c(C_PLAY, 0); ms(1000 + 137 * i); c(C_MARK, 0); ms(2200); c(C_MARK, 0); ms(2300); e = fabs(W.b - W.a - 2 * floor((W.b - W.a) / 2 + .5)); if (e > w) w = e; if (!W.loop || !T.loop || W.b - W.a < 1.9) w = 9; }
+        sprintf(t, "a loop marked %s over a 3 ms waver: whole bars to %.1f ms", N[m], w * 1000); ok(t, w < (m ? .0015 : .0045));
+        ms(400); ok("  Ferric's idea of it is W/'s", near_(T.a / (double)SEC, W.a, .002) && near_(T.b / (double)SEC, W.b, .002));
+        c(C_MARK, 0); ms(50); ok("  a third press: the loop off, at once", !W.loop && !T.loop && W.play);
+    }
+    fresh(); W.late = .020; S.early = 20; c(C_PLAY, 0); while (!W.play) ms(1); ms(500); {   /* in time, not on the tape: PLAY itself arrived 20 ms late, so the bar is 1.98 s along the tape */
+        double a0 = 1.98, e; c(C_MARK, 0); ms(2000); e = fabs(W.a - a0); sprintf(t, "EARLY 20 on a line 20 ms late: the start is %.1f ms off the bar", e * 1000); ok(t, e < .004); }
+    fresh(); W.late = .020; c(C_PLAY, 0); while (!W.play) ms(1); ms(500); c(C_MARK, 0); ms(2000); ok("  and without it, 20 ms late", near_(W.a, 2.0, .004));
+    fresh(); W.at = 50; c(C_PLAY, 0); ms(1000); c(C_REV, 0); ms(2100); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(2300); ok("marked while it runs backwards: a loop, its ends the right way round", W.loop && W.b - W.a > 1.9 && W.b - W.a < 2.1 && W.speed < 0 && T.b > T.a);
+    fresh(); c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); c(C_MARK, 0); ms(20); ok("two marks at once: too short, and it says so", T.say == SAY_SHORT && !T.loop);
+    /* HALF, DOUBLE, along: whichever way loop_scale counts */
+    for (m = 0; m < 2; m++) {
+        fresh(); W.scale_abs = m; W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300);
+        c(C_HALF, 0); ms(300); ok("HALF: the loop is", near_(W.b - W.a, 1, .01)); c(C_HALF, 0); ms(400);
+        sprintf(t, "  and again, loop_scale counting from %s: Ferric knows what W/ made of it (%.2f s)", m ? "the first length" : "the last", W.b - W.a); ok(t, near_((T.b - T.a) / (double)SEC, W.b - W.a, .003));
+    }
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_ALONG, 1); c(C_ALONG, 1); ms(100); ok("along, no loop: a second a click", near_(W.at, at(), .01) && W.at > 22.5 && W.at < 23.2);
+    c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); { double a0 = W.a; c(C_ALONG, 2); ms(400); ok("  with one: its length a click", near_(W.a - a0, 4, .02) && near_(T.a / (double)SEC, W.a, .003)); }
+    for (i = 0; i < 60; i++) tape_cmd(C_ALONG, 1), ms(3); ms(500); ok("  spun hard: crow is never asked for more than it can hold", W.ii_most <= 12 && !W.unknown);
+    /* the ration: everything at once, and ii calls that take 12 ms to go */
+    fresh(); W.late = .012; S.mark = MARK_PLACED; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_KEEP, 1); for (i = 0; i < 12; i++) { tape_cmd(C_REC, 0); tape_cmd(C_GO, 1); tape_cmd(C_MARK, 0); ms(1); } ms(1500);
+    sprintf(t, "36 moves in 12 ms: %d ii calls waiting at most", W.ii_most); ok(t, W.ii_most > 5 && W.ii_most <= 15 && !W.unknown);
+    /* places */
+    fresh(); W.at = 30; c(C_PLAY, 0); ms(800); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(2300); c(C_KEEP, 2); ms(20); c(C_MARK, 0); c(C_SEMI, -5); ms(100); { double a = W.a, b = W.b; W.at = 90; ms(700); c(C_GO, 2); ms(30); ok("a place waits for the bar", W.at > 80); ms(2000);
+      ok("  then its loop is there again, and its speed", W.loop && near_(W.a, a, .003) && near_(W.b, b, .003) && near_(W.speed, 1, .001) && T.place == 2); }
+    c(C_GO, 5); c(C_GO, 5); ms(30); ok("an empty one says so", T.say == SAY_EMPTY && T.loop);
+    c(C_KEEP, 5); ms(10); ok("KEEP", S.p[5].set); c(C_UNDO, 0); ok("  UNDO: gone again, the other still there", !S.p[5].set && S.p[2].set);
+    c(C_ERASE, 10); c(C_ERASE, 20); c(C_ERASE, 30); c(C_IN, 80); c(C_UNDO, 0); ok("a knob's turn is one step of UNDO", S.in == 100 && S.erase == 30); c(C_UNDO, 0); ms(300); ok("  and it reaches W/", S.erase == 0 && W.erase == 0);
+    /* the tape's safety */
+    fresh(); W.at = 10; W.erase = .3f; c(C_ERASE, 100); c(C_REC, 0); { float e = -1; for (i = 0; i < 1500 && !W.rec; i++) { ms(1); if (W.rec) e = W.erase; } ok("REC on a stopped tape: it rolls and records, ERASE there before it", W.rec && W.play && e == 1); }
+    c(C_KEEP, 0); c(C_SNAP, 0); c(C_GO, 0); ms(50); ok("a jump ends the recording first, and says so", !W.rec && !T.rec && T.say == SAY_REC_ENDS); { const char *g = strstr(lg, "w.timestamp("), *r = strstr(lg, "w.record(0) fw:stop()"); ok("  in that order", g && r && r < g); }
+    c(C_REC, 0); ms(100); c(C_ALONG, 1); ms(50); ok("  along: the same", !W.rec);
+    c(C_REC, 0); ms(100); c(C_UNDO, 0); c(C_UNDO, 0); ms(50); ok("UNDO doesn't touch the recording", W.rec && T.rec); S.snap = 0; c(C_PLAY, 0); ms(50); ok("STOP ends it", !W.rec && !W.play);
+    i = count("record(1)"); c(C_UNDO, 0); c(C_PLAY, 0); c(C_GO, 0); ms(500); tape_stop_in(); ms(50); tape_start_in(1); ms(500); ok("UNDO, PLAY, a place, a machine's Start: none begins one", !W.rec && count("record(1)") == i && T.rolling);
+    S.snap = 0; S.mark = MARK_PLACED; c(C_REC, 0); ms(50); c(C_MARK, 0); ms(1000); c(C_MARK, 0); ms(50); ok("a placed loop while recording: off for the jump, then on", W.rec && T.rec && W.loop && strstr(lg, "w.record(0) w.loop_active(0) w.timestamp("));
+    ms(10000); ok("ten seconds on, still recording: the watchdog is fed", W.rec);
+    W.plugged = 0; ms(1000); ok("the cable out: Ferric knows", !T.rec && !T.rolling && T.link == LINK_OFF && T.say == SAY_NO_CROW); ms(1500); ok("  and crow ends the recording by itself", !W.rec);
+    W.plugged = 1; ms(50); c(C_PLAY, 0); ms(1500); ok("  back in: it plays, and does not record", W.play && !W.rec && T.rolling);
+    c(C_REC, 0); ms(100); W.tape = 0; ms(3000); ok("W/ stops answering: NO TAPE, and it is told to stop recording", T.say == SAY_NO_TAPE && !T.rec && !strcmp(strrchr(lg, 'f') - 12, "w.record(0) fw:stop()\n"));
+    /* MIDI clock: 100 BPM, 25 ms a pulse */
+    fresh(); c(C_PLAY, 0); ms(1500); { double p = 0; uint32_t k; int pulses = 0, when = -1; tape_stop_in(); ms(50); tape_start_in(1); for (k = 0; k < 400; k++) { tape_pulse_in((uint32_t)p); pulses++; ms(25); p += 25; if (k == 120) tape_cmd(C_REC, 0); if (when < 0 && T.rec) when = (int)k; } sprintf(t, "MIDI clock: REC comes in on its bar (pulse %d)", when); ok(t, when == 192); }
+    /* late on the tape: the sums, without the stand-in */
+    fresh(); W.plugged = 1; { static const char *const L = "^^fe(timestamp,10799.500)\n\r"; c(C_PLAY, 0); W.tape = 0; while (T.link != LINK_TAPE) { ms(5); if (count("w.get(")) wire_in((const uint8_t *)L, (uint32_t)strlen(L)); } ok("three hours fit", T.at >= 10799 * SEC + SEC / 2 && T.at < 10799 * SEC + SEC / 2 + 10 * TU); ms(1200); ok("  and it stops at the end of them", T.at == TAPE_END); }
+    /* any buttons at all, for an hour of tape: never lost, never flooded, never recording unasked */
+    { unsigned s = 7; int wrong = 0, recs = 0; fresh(); W.late = .012; W.jitter = .003; S.mark = MARK_PLACED; W.at = 40; c(C_PLAY, 0); ms(1500); m = 0;
+      for (i = 0; i < 6000; i++) { static const uint8_t K[] = {C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_BRAKE, C_GO, C_KEEP, C_ALONG, C_SEMI, C_ERASE, C_IN, C_MON, C_BPM, C_SNAP, C_UNDO}; int k, v; s = s * 1103515245u + 12345u; k = K[(s >> 16) % sizeof K]; s = s * 1103515245u + 12345u; v = (int)(s >> 16) % 100;
+        if (k == C_GO || k == C_KEEP) v %= 8; if (k == C_ALONG) v = v % 5 - 2; if (k == C_SEMI) v = v % 49 - 24; if (k == C_BRAKE) v &= 1; if (k == C_REC) recs++; if (k == C_BPM) v += 60;
+        c(k, v); ms(v * 3); if (strlen(lg) > 50000) lg[0] = 0; if (!T.rec && !T.wait && T.link == LINK_TAPE) { ms(60); if (!T.rec && W.rec) wrong++; } }
+      c(C_BRAKE, 0); c(C_SNAP, 0); if (T.rec) c(C_REC, 0); if (!T.rolling) c(C_PLAY, 0); ms(2500);
+      printf("     %d presses, %d of REC; most ii calls waiting %d\n", i, recs, W.ii_most);
+      ok("6000 presses at random: W/ never records when Ferric says it doesn't", !wrong && !W.rec); ok("  no line crow wouldn't know, none dropped", !W.unknown && W.ii_most <= 14 && !W.cleared); ok("  and both agree at the end", near_(W.at, at(), .04) && W.play == T.rolling && W.loop == T.loop && T.link == LINK_TAPE); }
+    puts(bad ? "FAILED" : "all passed"); return bad;
+}

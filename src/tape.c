@@ -1,0 +1,298 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Where the tape is, what is asked of it, and when. Only the audio runs this; the main loop asks through tape_cmd.
+ * The head's place is worked out from the speed and set right by asking W/ four times a second. A move waits for the bar with
+ * SNAP on; the same button again does it at once. The rules that keep a tape safe:
+ *   recording begins only in rec_on(), called only for C_REC; no jump is made while recording: the recording ends first;
+ *   a stop, no answer or no crow ends it; and crow ends it by itself if Ferric goes quiet (wire.c). */
+#include "ferric.h"
+#ifndef FE_POOL
+#define FE_POOL
+#endif
+#ifndef FE_PUBLISH
+#define FE_PUBLISH() __asm__ volatile("" ::: "memory")
+#endif
+#define SHORTEST (50 * TU)                                     /* a loop's least */
+#define RESERVE 7                                              /* ii calls kept back for a move (wire_place, recording) */
+typedef struct { uint8_t c; int16_t v; } cmd_t;
+set_t S;
+volatile live_t T;
+uint8_t crow_here;
+static volatile cmd_t cq_[16]; static volatile uint32_t cw_, cr_;
+static cmd_t due[16]; static uint32_t dw, dr;                  /* to be done as soon as crow has room */
+static uint8_t pend[C_COUNT]; static int16_t pendv[C_COUNT];   /* waiting for the bar */
+static set_t un[NUNDO] FE_POOL; static uint32_t un_n, un_at, un_t; static uint8_t un_key;
+static uint8_t heard_[TAPE_S / 8];
+static float rate, frac, tick_f, brk, bar_t, bar_len, ext_iv;
+static int32_t sent_milli; static uint8_t sent_lv[3], sync_t, was_here, early_done;
+static uint32_t pc, ext_left, ext_ms; static uint8_t ext_have;
+static cmd_t first; static uint32_t link_t;                    /* what made us look for the tape, and how long ago */
+static uint8_t ask_out, miss; static uint32_t ask_t, epoch, ask_epoch, alive_t, back_t, back_epoch; static int32_t ask_at;
+
+static int32_t lim(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+static void say(int w) { T.say = (uint8_t)w; T.said++; }
+void tape_cmd(int c, int v) { if (cw_ - cr_ < 16u) { cq_[cw_ & 15u].c = (uint8_t)c; cq_[cw_ & 15u].v = (int16_t)v; FE_PUBLISH(); cw_++; } }
+int tape_heard(int s) { return s >= 0 && s < TAPE_S && heard_[s >> 3] >> (s & 7) & 1; }
+static int32_t want_milli(void)
+{
+    static const uint16_t R[12] = {1000, 1059, 1122, 1189, 1260, 1335, 1414, 1498, 1587, 1682, 1782, 1888};
+    int n = S.semi + 48; int32_t r = R[n % 12]; n = n / 12 - 4;
+    r = n < 0 ? r >> -n : r << n;
+    r = (int32_t)((float)r * brk + 0.5f);
+    return S.rev ? -r : r;
+}
+int32_t tape_rate(void) { return sent_milli; }
+void tape_boot(float sr)
+{
+    uint32_t i; uint8_t *p = (uint8_t *)&S;
+    for (i = 0; i < sizeof S; i++) p[i] = 0;
+    for (i = 0; i < sizeof heard_; i++) heard_[i] = 0;
+    for (i = 0; i < C_COUNT; i++) pend[i] = 0;
+    S.bpm = 90; S.snap = 1; S.in = 100; S.mon = 100;           /* ERASE 0: the first take can't replace anything */
+    S.mark = MARK_LIVE; S.early = 0;
+    T.link = LINK_OFF; T.rolling = T.rec = T.loop = T.marking = T.brake = T.wait = T.say = T.bar = 0; T.place = -1; T.at = T.a = T.b = 0; T.said = 0;
+    rate = sr; frac = tick_f = bar_t = ext_iv = 0; brk = 1.f; bar_len = 1.f; sent_milli = 1000;
+    cw_ = cr_ = dw = dr = un_n = un_at = un_t = pc = ext_left = ext_ms = link_t = ask_t = epoch = alive_t = back_t = 0;
+    un_key = ext_have = was_here = early_done = ask_out = miss = sync_t = 0; first.c = C_NONE;
+    for (i = 0; i < 3; i++) sent_lv[i] = 255;
+    wire_boot();
+}
+
+/* ---- UNDO: settings and places. It never touches the recording, and can't bring back what the tape has recorded over ---- */
+static void change(int key)                                    /* before a change; one knob's turn is one step */
+{
+    if (key && key == un_key && un_t < 1000u * TU) { un_t = 0; return; }
+    un[un_at] = S; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    un_key = (uint8_t)key; un_t = 0;
+}
+static void undo(void) { if (!un_n) return; un_n--; un_at = (un_at + NUNDO - 1u) % NUNDO; S = un[un_at]; un_key = 0; }
+
+/* ---- what W/ is told ---- */
+static void moved(void) { epoch++; ask_out = 0; }              /* the head jumped: an answer on its way is about the old place */
+static void read_back(void) { back_t = 120u * TU; back_epoch = epoch; }   /* W/'s own idea of the loop, once it has settled */
+static void rec_off(void) { if (T.rec) { T.rec = 0; wire_rec(0); } }
+static void rec_on(void) { T.rec = 1; alive_t = 0; wire_rec(1); }
+static void roll(int on) { if (on == T.rolling) return; if (!on) rec_off(); T.rolling = (uint8_t)on; wire_play(on); if (on && !ext_left) { bar_t = 0; early_done = 0; } }
+static int levels_set(void) { return sent_lv[LV_ERASE] == S.erase && sent_lv[LV_IN] == S.in && sent_lv[LV_MON] == S.mon && sent_milli == want_milli(); }
+static void to_loop(int32_t a, int32_t b) { T.a = a; T.b = b; T.loop = 1; T.marking = 0; T.at = a; frac = 0; moved(); read_back(); }
+static void mark(void)
+{
+    const int32_t at = lim(T.at + (S.mark == MARK_LIVE && S.snap ? (int32_t)((float)S.early * TU * (float)sent_milli / 1000.f) : 0), 0, TAPE_END);
+    int32_t a = T.a, b = at;
+    if (T.loop) { T.loop = 0; wire_loop(0); moved(); return; }
+    if (!T.marking) { T.a = at; T.marking = 1; if (S.mark == MARK_LIVE && !S.rev) wire_start(); return; }
+    if (S.mark == MARK_LIVE && !S.rev && b - a >= SHORTEST) wire_end();
+    else {                                                     /* put there: or marked while it ran backwards, so the ends are swapped */
+        if (b < a) { b = a; a = at; }
+        if (b - a < SHORTEST) { say(SAY_SHORT); return; }
+        wire_place(a, b, T.rec);
+    }
+    to_loop(a, b);
+}
+static void scale(int up)
+{
+    int32_t len = T.b - T.a;
+    if (!T.loop) { say(SAY_NO_LOOP); return; }
+    if (up ? len > (TAPE_END - T.a) / 2 : len / 2 < SHORTEST) { say(SAY_SHORT); return; }
+    wire_scale(up ? 2 : -2);
+    T.b = T.a + (up ? len * 2 : len / 2);
+    if (T.at >= T.b) T.at = T.a + (T.at - T.a) % (T.b - T.a);
+    moved(); read_back();
+}
+static void go(int k)
+{
+    const place_t *p = &S.p[k];
+    if (!p->set) { say(SAY_EMPTY); return; }
+    if (T.rec) { rec_off(); say(SAY_REC_ENDS); }
+    if (S.semi != p->semi || S.rev != p->rev) { change(0); S.semi = p->semi; S.rev = p->rev; }
+    wire_place(p->a, p->b, 0);
+    if (p->b > p->a) to_loop(p->a, p->b); else { T.loop = T.marking = 0; T.at = p->a; frac = 0; moved(); }
+    T.place = (int8_t)k;
+}
+static void keep(int k)
+{
+    place_t *p = &S.p[k];
+    change(0);
+    p->set = 1; p->a = T.loop ? T.a : T.at; p->b = T.loop ? T.b : p->a; p->semi = S.semi; p->rev = S.rev; T.place = (int8_t)k;
+}
+static void along(int d)                                       /* one step of it: a loop's length, or a second */
+{
+    int32_t len = T.b - T.a;
+    if (T.rec) { rec_off(); say(SAY_REC_ENDS); }
+    if (!T.loop) { T.at = lim(T.at + d * SEC, 0, TAPE_END); wire_seek(d * SEC); moved(); return; }
+    if (d < 0 ? T.a < len : T.b > TAPE_END - len) return;
+    wire_next(d); T.a += d * len; T.b += d * len; T.at += d * len; moved(); read_back();
+}
+static int calls(int c) { return c == C_MARK ? 7 : c == C_GO ? 6 : c == C_REC || c == C_PLAY || c == C_ALONG ? 2 : 1; }
+static int act(cmd_t *q)                                       /* 0: not yet */
+{
+    if (!wire_room(calls(q->c))) return 0;
+    switch (q->c) {
+    case C_PLAY: roll(!T.rolling); break;
+    case C_REC:
+        if (T.rec) { rec_off(); break; }
+        if (!levels_set()) return 0;                           /* (ERASE must have arrived before the tape is touched) */
+        roll(1); rec_on(); break;
+    case C_MARK: mark(); break;
+    case C_REV: change(C_REV); S.rev ^= 1; break;
+    case C_HALF: scale(0); break;
+    case C_DOUBLE: scale(1); break;
+    case C_GO: go(q->v); break;
+    case C_KEEP: keep(q->v); break;
+    case C_ALONG: { int d = q->v < 0 ? -1 : 1; along(d); q->v = (int16_t)(q->v - d); return !q->v; }
+    default: break;
+    }
+    return 1;
+}
+static void later(int c, int v)
+{
+    if (c == C_ALONG && dw != dr && due[(dw - 1u) & 15u].c == C_ALONG) { cmd_t *q = &due[(dw - 1u) & 15u]; q->v = (int16_t)lim(q->v + v, -4, 4); if (!q->v) dw--; return; }
+    if (dw - dr < 16u) { due[dw & 15u].c = (uint8_t)c; due[dw & 15u].v = (int16_t)(c == C_ALONG ? lim(v, -4, 4) : v); dw++; }
+}
+static void on_bar(int marks)                                  /* marks: only a live mark, sent EARLY */
+{
+    static const uint8_t ORDER[] = {C_GO, C_REV, C_MARK, C_HALF, C_DOUBLE, C_REC, C_PLAY};
+    uint32_t i;
+    for (i = 0; i < sizeof ORDER; i++) { const uint8_t c = ORDER[i]; if (pend[c] && (!marks || c == C_MARK)) { pend[c] = 0; later(c, pendv[c]); } }
+    T.wait = 0; for (i = 0; i < sizeof ORDER; i++) if (pend[ORDER[i]]) T.wait = ORDER[i];
+}
+static void place_edit(int c, int v)
+{
+    const int k = (v >> 8) & 7, d = (v & 255) - 128; place_t *p = &S.p[k]; const int loop = p->b > p->a;
+    if (!p->set) { say(SAY_EMPTY); return; }
+    if (c == C_PB && !loop) { say(SAY_NO_LOOP); return; }
+    change(c * 8 + k);
+    if (c == C_PA) { int32_t by = lim(d * 10 * TU, -p->a, (loop ? p->b - SHORTEST : TAPE_END) - p->a); p->a += by; if (!loop) p->b = p->a; }
+    else if (c == C_PB) p->b = lim(p->b + d * 10 * TU, p->a + SHORTEST, TAPE_END);
+    else if (c == C_PS) p->semi = (int8_t)lim(p->semi + d, -24, 24);
+    else p->rev = d > 0;
+}
+static int value(int c, int v)                                 /* the settings: they need no tape */
+{
+    uint8_t *p; int hi = 100, lo = 0;
+    switch (c) {
+    case C_SEMI: v = lim(v, -24, 24); if (v != S.semi) { change(c); S.semi = (int8_t)v; } return 1;
+    case C_ERASE: p = &S.erase; break;
+    case C_IN: p = &S.in; break;
+    case C_MON: p = &S.mon; break;
+    case C_BPM: p = &S.bpm; lo = 30; hi = 240; break;
+    case C_SNAP: p = &S.snap; hi = 1; break;
+    case C_HOW: p = &S.mark; hi = 1; break;
+    case C_EARLY: p = &S.early; hi = 60; break;
+    case C_PA: case C_PB: case C_PS: case C_PR: place_edit(c, v); return 1;
+    case C_UNDO: undo(); return 1;
+    default: return 0;
+    }
+    v = lim(v, lo, hi); if (v != *p) { change(c); *p = (uint8_t)v; }
+    return 1;
+}
+static void lost(int why)                                      /* no crow, or no tape: nothing rolls that we know of */
+{
+    uint32_t i;
+    T.rolling = T.rec = T.loop = T.marking = T.wait = 0; dr = dw; first.c = C_NONE; ask_out = miss = 0; back_t = 0;
+    for (i = 0; i < C_COUNT; i++) pend[i] = 0;
+    for (i = 0; i < 3; i++) sent_lv[i] = 255;
+    say(why);
+}
+static void take(int c, int v)
+{
+    if (c <= C_NONE || c >= C_COUNT || value(c, v)) return;
+    if (c == C_BRAKE) { T.brake = v && T.rolling; return; }
+    if ((c == C_GO || c == C_KEEP) && (v < 0 || v >= NPLACE)) return;
+    if (c == C_ALONG && !v) return;
+    if (!crow_here) { say(SAY_NO_CROW); return; }
+    if (T.link == LINK_ASKING) { if (c == first.c) first.c = C_NONE; return; }   /* (pressed again: never mind) */
+    if (T.link != LINK_TAPE) { T.link = LINK_ASKING; link_t = 0; ask_out = 0; miss = 0; first.c = (uint8_t)c; first.v = (int16_t)v; return; }
+    if (S.snap && (T.rolling || ext_left) && c != C_KEEP && c != C_ALONG && !pend[c] && !(c == C_MARK && T.loop)) {
+        pend[c] = 1; pendv[c] = (int16_t)v; T.wait = (uint8_t)c; return;
+    }
+    if (c == C_GO && pend[c] && pendv[c] != v) { pendv[c] = (int16_t)v; return; }   /* another place: still at the bar */
+    if (pend[c]) { pend[c] = 0; T.wait = 0; }
+    later(c, v);
+}
+
+/* ---- what W/ says ---- */
+void tape_answer(int what, int32_t v)
+{
+    int32_t e, len = T.b - T.a, mid;
+    if (what != A_AT) {
+        if (!T.loop || back_epoch != epoch) return;
+        if (what == A_START && v < T.b) T.a = v; else if (what == A_END && v > T.a) T.b = v;
+        return;
+    }
+    miss = 0; if (!ask_out) return;
+    ask_out = 0;
+    if (T.link == LINK_ASKING) { T.link = LINK_TAPE; T.at = lim(v, 0, TAPE_END); frac = 0; if (first.c) later(first.c, first.v); first.c = C_NONE; return; }
+    if (ask_epoch != epoch) return;
+    mid = ask_at + (T.at - ask_at) / 2;
+    if (T.loop && (sent_milli > 0 ? T.at < ask_at : T.at > ask_at)) return;   /* (the loop went round meanwhile: the next one) */
+    e = v - mid;
+    if (T.loop && len > 0) { if (e > len / 2) e -= len; else if (e < -len / 2) e += len; }
+    T.at = lim(T.at + (e > 60 * TU || e < -60 * TU ? e : e / 4), 0, TAPE_END);
+}
+static void link(uint32_t tu)
+{
+    if (T.link != LINK_ASKING && T.link != LINK_TAPE) return;
+    if (T.link == LINK_ASKING) {
+        if (!wire_setup()) return;
+        link_t += tu;
+        if (link_t > 1500u * TU) { T.link = LINK_NONE; lost(SAY_NO_TAPE); return; }
+    }
+    ask_t += tu;
+    if (ask_out && ask_t > 400u * TU) { ask_out = 0; if (T.link == LINK_TAPE && ++miss >= 4u) { wire_rec(0); T.link = LINK_NONE; lost(SAY_NO_TAPE); return; } }
+    if (!ask_out && ask_t > (T.rolling || T.link == LINK_ASKING ? 250u : 1000u) * TU && wire_room(T.link == LINK_ASKING ? 1 : RESERVE + 1)) { wire_ask(A_AT); ask_out = 1; ask_t = 0; ask_at = T.at; ask_epoch = epoch; }
+    if (back_t) { if (back_t > tu) back_t -= tu; else if (!wire_room(RESERVE + 2)) back_t = tu; else { back_t = 0; if (T.loop && back_epoch == epoch) { wire_ask(A_START); wire_ask(A_END); } } }
+    if (T.rec) { alive_t += tu; if (alive_t > 500u * TU) { alive_t = 0; wire_alive(); } }
+    if (T.link == LINK_TAPE && ++sync_t >= 28u) {              /* every 20 ms or so, one thing that has changed: a knob's turn is not a flood */
+        const uint8_t w[3] = {S.erase, S.in, S.mon}; const int32_t m = want_milli(); int i;
+        sync_t = 0;
+        if (!wire_room(RESERVE + 1) && !(dr != dw && wire_room(1))) return;
+        if (m != sent_milli) { wire_speed(m); sent_milli = m; return; }
+        for (i = 0; i < 3; i++) if (w[i] != sent_lv[i]) { wire_level(i, w[i]); sent_lv[i] = w[i]; return; }
+    }
+}
+
+/* ---- the clock: a bar is four quarters, Ferric's own or MIDI clock's while it comes ---- */
+void tape_pulse_in(uint32_t ms)
+{
+    uint32_t d = ms - ext_ms;
+    if (ext_have && d && d < 300u) ext_iv = ext_iv > 0 ? ext_iv + ((float)d - ext_iv) * 0.1f : (float)d; else ext_iv = 0;
+    ext_have = 1; ext_ms = ms;
+    if (!ext_left) pc = 95;
+    ext_left = 500u * TU;
+    if (ext_iv > 0) bar_len = ext_iv * 96.f * TU;
+    if (++pc >= 96u) { pc = 0; on_bar(0); early_done = 0; }
+    bar_t = bar_len / 96.f * (float)pc;
+}
+/* a machine's Start rolls the tape and its Stop stops it, once the tape is in use. Neither ever records */
+void tape_start_in(int rewind) { if (rewind) pc = 95; if (T.link == LINK_TAPE && !T.rolling) later(C_PLAY, 0); }
+void tape_stop_in(void) { if (T.link == LINK_TAPE && T.rolling) later(C_PLAY, 0); }
+static void clock(float tu)
+{
+    if (ext_left) { ext_left = ext_left > (uint32_t)tu ? ext_left - (uint32_t)tu : 0; if (!ext_left) { ext_have = 0; bar_t = 0; } }
+    else bar_len = 240000.f * TU / (float)(S.bpm ? S.bpm : 90);
+    if (!T.rolling && !ext_left) { bar_t = 0; early_done = 0; if (T.wait) on_bar(0); return; }
+    bar_t += tu;
+    if (S.early && S.mark == MARK_LIVE && !early_done && bar_len - bar_t <= (float)S.early * TU) { early_done = 1; on_bar(1); }
+    if (!ext_left && bar_t >= bar_len) { bar_t -= bar_len; early_done = 0; on_bar(0); }
+}
+void tape_block(uint32_t n)
+{
+    const float tu = (float)n * (1000.f * TU) / rate; uint32_t t; int32_t i;
+    tick_f += tu; t = (uint32_t)tick_f; tick_f -= (float)t;
+    if (was_here && !crow_here) { T.link = LINK_OFF; lost(SAY_NO_CROW); }
+    was_here = crow_here;
+    un_t += un_t < 1u << 30 ? t : 0;
+    if (T.rolling) {                                           /* the head */
+        frac += tu * (float)sent_milli / 1000.f; i = (int32_t)frac; frac -= (float)i;
+        if (T.rec) { int32_t s = lim(T.at / SEC, 0, TAPE_S - 1); heard_[s >> 3] |= (uint8_t)(1u << (s & 7)); }
+        i += T.at;
+        if (T.loop) { if (i >= T.b && sent_milli > 0) i = T.a + (i - T.b); else if (i < T.a && sent_milli < 0) i = T.b - (T.a - i); }
+        T.at = lim(i, 0, TAPE_END);
+    }
+    brk += T.brake ? -tu / (800.f * TU) : tu / (400.f * TU); if (brk < 0) brk = 0; if (brk > 1.f) brk = 1.f;
+    while (cr_ != cw_) { const int c = cq_[cr_ & 15u].c, v = cq_[cr_ & 15u].v; FE_PUBLISH(); cr_++; take(c, v); }
+    clock(tu); T.bar = (uint8_t)lim((int32_t)(bar_t * 256.f / bar_len), 0, 255);
+    wire_tick(t);
+    while (dr != dw && T.link == LINK_TAPE && act(&due[dr & 15u])) dr++;
+    link(t);
+}

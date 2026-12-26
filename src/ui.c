@@ -1,0 +1,322 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The panel and the screen. The main loop's: it reads the engine (S, T) and asks it through tape_cmd. */
+#include "ferric.h"
+#include "ui.h"
+#ifndef FE_POOL
+#define FE_POOL
+#endif
+uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui_ink;
+enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
+enum { NINK = 8 };
+static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
+static float msg_t; static char msg[16]; static uint32_t said_;
+static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
+static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+#include "draw.c"
+#include "shore.c"
+
+/* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
+static const char *const INKN[NINK] = {"GREEN", "YELLW", "WHITE", "BLUE", "TURQ", "PINK", "LILAC", "ORANG"};
+static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
+{
+    uint32_t o = 0; int k;
+    for (k = 0; k < 24; k += 8) o |= (((c >> k & 255u) * pct + (g >> k & 255u) * (100u - pct) + 50u) / 100u) << k;
+    return o;
+}
+uint32_t ui_rgb(int i)
+{
+    static const uint32_t C[2][NINK] = {{0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028},
+                                        {0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08}};
+    const uint32_t c = C[ui_day & 1][ui_ink % NINK], g = ui_day ? 0xECE8DCu : 0u;
+    i &= 7;
+    return !i ? g : i == 2 ? shade(c, g, ui_day ? 70 : 84) : i == 3 ? shade(c, g, ui_day ? 35 : 42) : c;
+}
+uint16_t ui_pal(int i) { const uint32_t c = ui_rgb(i); return (uint16_t)((c >> 19 & 31u) << 11 | (c >> 10 & 63u) << 5 | (c >> 3 & 31u)); }
+
+/* ---- words ---- */
+static void say_(const char *s) { int i; for (i = 0; i < 15 && s[i]; i++) msg[i] = s[i]; msg[i] = 0; msg_t = 1.4f; }
+static char *n_(char *d, uint32_t v, int least) { char t[10]; int n = 0; do t[n++] = (char)('0' + v % 10u); while (v /= 10u); while (n < least) t[n++] = '0'; while (n) *d++ = t[--n]; *d = 0; return d; }
+static char nb[4][16]; static int nbi;
+static const char *num(int v) { char *b = nb[nbi++ & 3], *d = b; if (v < 0) { *d++ = '-'; v = -v; } n_(d, (uint32_t)v, 1); return b; }
+static const char *semis(int v) { const char *s = num(v); char *b; if (v <= 0) return s; b = nb[nbi++ & 3]; b[0] = '+'; n_(b + 1, (uint32_t)v, 1); return b; }
+static const char *clock_(int32_t tu)                          /* 1:02:14 */
+{
+    char *b = nb[nbi++ & 3]; const uint32_t s = (uint32_t)(tu / SEC);
+    char *d = n_(b, s / 3600u, 1); *d++ = ':'; d = n_(d, s / 60u % 60u, 2); *d++ = ':'; n_(d, s % 60u, 2);
+    return b;
+}
+static const char *secs(int32_t tu)                            /* five letters at most: 2.05, 14.6, 1:23, 1H02 */
+{
+    char *b = nb[nbi++ & 3], *d; const uint32_t c = (uint32_t)((tu / 64 + 10) / 20), s = c / 100u;   /* hundredths */
+    if (s < 10u) { d = n_(b, s, 1); *d++ = '.'; n_(d, c % 100u, 2); }
+    else if (s < 60u) { d = n_(b, s, 1); *d++ = '.'; n_(d, c / 10u % 10u, 1); }
+    else if (s < 3600u) { d = n_(b, s / 60u, 1); *d++ = ':'; n_(d, s % 60u, 2); }
+    else { d = n_(b, s / 3600u, 1); *d++ = 'H'; n_(d, s / 60u % 60u, 2); }
+    return b;
+}
+static const char *len_(int32_t tu) { char *b; if (tu < 600 * SEC || tu >= 3600 * SEC) return secs(tu); b = nb[nbi++ & 3]; { char *d = n_(b, (uint32_t)(tu / SEC / 60), 1); *d++ = 'M'; *d = 0; } return b; }   /* 13M: clear of START beside it */
+static const char *notename(int m)
+{
+    static const char *const NN[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    char *b = nb[nbi++ & 3], *d = b; const char *s = NN[m % 12];
+    while (*s) *d++ = *s++;
+    *d++ = (char)('0' + m / 12 - 1); *d = 0;
+    return b;
+}
+static const char *waits(void)                                 /* what waits for the bar */
+{
+    switch (T.wait) {
+    case C_PLAY: return "STOP AT BAR";
+    case C_REC: return T.rec ? "OUT AT BAR" : "REC AT BAR";
+    case C_MARK: return T.marking ? "END AT BAR" : "MARK AT BAR";
+    case C_REV: return "REV AT BAR";
+    case C_HALF: return "HALF AT BAR";
+    case C_DOUBLE: return "DBL AT BAR";
+    default: return "GO AT BAR";
+    }
+}
+
+/* ---- the panel ---- */
+void ui_boot(void)
+{
+    int i;
+    page = PG_TAPE; sel = 0; zoom = Z_LOOP; keys_tape = 0; oct_ = 0; noted = 0; msg_t = 0; said_ = T.said; save_on = 0; tt = 0; nbi = 0;
+    ld_at = ld_rip = ld_quiet = 0; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
+    for (i = 0; i < 8; i++) drop_[i].r = 0;
+    for (i = 0; i < 27; i++) held_[i] = 0;
+}
+static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
+void ui_key(int k, int down)
+{
+    int i;
+    for (i = 0; i < 11; i++) if (BK[i] == k) {
+        held_[k] = (uint8_t)down;
+        if (i == 3) { tape_cmd(C_BRAKE, down); return; }
+        if (!down) return;
+        if (i > 3) { go_(i - 4); return; }
+        tape_cmd(i == 0 ? C_REV : i == 1 ? C_HALF : C_DOUBLE, 0);
+        return;
+    }
+    if (k < 0 || k > 26) return;
+    i = 53 + k + 12 * oct_;
+    if (down) { held_[k] = (uint8_t)i; note_ = (uint8_t)i; noted = 1; shore_drop(i); if (keys_tape) tape_cmd(C_SEMI, lim_(53 + k - 60 + 12 * oct_, -24, 24)); else syn_key(i, 1); }
+    else if (held_[k]) { syn_key(held_[k], 0); held_[k] = 0; }   /* (the note it struck, whatever the octave is now) */
+}
+void ui_btn(int b, int down)
+{
+    if (b == B_SAVE) { save_on = (uint8_t)down; return; }
+    if (!down) return;
+    if (save_on) switch (b) {
+        case B_OCTD: tape_cmd(C_UNDO, 0); say_("UNDO"); return;
+        case B_OCTU: ui_ink = (uint8_t)((ui_ink + 1) % NINK); say_(INKN[ui_ink]); return;
+        case B_GLO: ui_day ^= 1; say_(ui_day ? "DAY" : "NIGHT"); return;
+        case B_SEL: go_(sel); return;
+        default: break;
+    }
+    switch (b) {
+    case B_HOME: page = PG_TAPE; break;
+    case B_EDIT: page = PG_PLACES; break;
+    case B_ENV: page = PG_VOICE; break;
+    case B_ARP: page = PG_SHORE; break;
+    case B_GLO: page = page == PG_CLOCK ? PG_SETUP : page == PG_SETUP ? PG_ABOUT : PG_CLOCK; break;
+    case B_SEL: go_(sel); break;
+    case B_SEQ: tape_cmd(C_MARK, 0); break;
+    case B_PLAY: tape_cmd(C_PLAY, 0); break;
+    case B_REC: tape_cmd(C_REC, 0); break;
+    case B_FX: tape_cmd(C_UNDO, 0); say_("UNDO"); break;
+    case B_LFO: keys_tape ^= 1; say_(keys_tape ? "KEYS: TAPE" : "KEYS: VOICE"); break;
+    case B_OCTD: oct_ = (int8_t)lim_(oct_ - 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;
+    case B_OCTU: oct_ = (int8_t)lim_(oct_ + 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;
+    default: break;
+    }
+}
+static int step_(int v, int d) { return lim_(v + 2 * d, 0, 100); }
+void ui_enc(int e, int d)
+{
+    static const char *const ZN[NZOOM] = {"CLOSE", "A MINUTE", "TEN MINUTES", "THE TAPE"};
+    int k = e - K_1;
+    if (!d) return;
+    d = lim_(d, -21, 21);
+    if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_COUNT - 1); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
+    if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
+    if (e == K_PRESETS) { tape_cmd(C_ALONG, d); return; }
+    if (k < 0 || k > 3) return;
+    knob_t[k] = 0.9f;
+    switch (page * 4 + k) {
+    case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
+    case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, step_(S.erase, d)); break;
+    case PG_TAPE * 4 + 2: tape_cmd(C_IN, step_(S.in, d)); break;
+    case PG_TAPE * 4 + 3: tape_cmd(C_MON, step_(S.mon, d)); break;
+    case PG_PLACES * 4: tape_cmd(C_PA, TO(sel, d)); break;
+    case PG_PLACES * 4 + 1: tape_cmd(C_PB, TO(sel, d)); break;
+    case PG_PLACES * 4 + 2: tape_cmd(C_PS, TO(sel, d)); break;
+    case PG_PLACES * 4 + 3: tape_cmd(C_PR, TO(sel, d)); break;
+    case PG_VOICE * 4: keys_tape = d > 0; break;
+    case PG_VOICE * 4 + 1: Vo.tone = (uint8_t)step_(Vo.tone, d); break;
+    case PG_VOICE * 4 + 2: Vo.atk = (uint8_t)step_(Vo.atk, d); break;
+    case PG_VOICE * 4 + 3: Vo.dec = (uint8_t)step_(Vo.dec, d); break;
+    case PG_CLOCK * 4: tape_cmd(C_BPM, S.bpm + d); break;
+    case PG_CLOCK * 4 + 1: tape_cmd(C_SNAP, d > 0); break;
+    case PG_SETUP * 4: host_wants = d > 0; break;
+    case PG_SETUP * 4 + 1: tape_cmd(C_HOW, d > 0); break;
+    case PG_SETUP * 4 + 2: tape_cmd(C_EARLY, lim_(S.early + d, 0, 60)); break;
+    case PG_SETUP * 4 + 3: ui_ink = (uint8_t)((ui_ink + (d > 0 ? 1 : NINK - 1)) % NINK); break;
+    default: knob_t[k] = 0; break;
+    }
+}
+
+/* ---- the screen ---- */
+static void head(void)                                         /* what it is doing, and where the tape is */
+{
+    const char *t = T.link == LINK_TAPE ? clock_(T.at) : "-:--:--"; const int x = 120 - tw(t); int k;
+    fill(0, 0, 120, 9, 0);
+    if (msg_t > 0) inv(msg, 1, 1, 1);
+    else if (T.wait) { if ((int)(tt * 4.f) & 1) inv(waits(), 1, 1, 7); else text(waits(), 1, 1, 1); }
+    else if (T.rec) inv("REC", 1, 1, 7);
+    else if (T.marking) text("LOOP FROM", 1, 1, 1);
+    else if (T.link == LINK_ASKING) text("ASKING W/", 1, 1, 1);
+    else text("FERRIC", 1, 1, 1);
+    if (T.rolling) for (k = 0; k < 4; k++) { const int back = T.rolling && tape_rate() < 0; fill(x - 7 + (back ? 3 - k : k), 1 + k, 1, 7 - 2 * k, 1); }
+    text(t, x, 1, T.link == LINK_TAPE ? 1 : 2);
+    fill(0, 9, 120, 1, 1);
+}
+#define Y0 66
+#define Y1 86
+static void map_view(void)
+{
+    static const int32_t STEP[] = {SEC / 10, SEC / 4, SEC / 2, SEC, 5 * SEC, 10 * SEC, 30 * SEC, 60 * SEC, 300 * SEC, 600 * SEC, 1800 * SEC, 3600 * SEC};
+    static const char *const ZW[NZOOM] = {"LOOP", "1 MIN", "10 MIN", "ALL"};
+    int32_t tpp = zoom == Z_ALL ? 90 * SEC : zoom == Z_10M ? 5 * SEC : SEC / 2, at = T.at, t, st; int x, y, k, last = -20;
+    if (zoom == Z_LOOP && T.loop && T.b - T.a < 45 * SEC) tpp = (T.b - T.a) / 90;
+    if (tpp < TU) tpp = TU;
+    for (x = 0; x < 120; x++) {                                /* the tape, passing the head */
+        t = at / tpp + x - 60;                                 /* (a column of the tape itself, so its grain goes by with it) */
+        if (t < 0 || t > TAPE_END / tpp) continue;
+        { const int32_t t0 = t * tpp; const int in = !T.loop || (t0 >= T.a - tpp / 2 && t0 < T.b); int32_t s = t0 / SEC; int on = 0;
+          for (k = 0; k < 90 && !on && s * SEC < t0 + tpp; k++, s++) on = tape_heard(s);
+          if (!k) on = tape_heard(s);
+          px(x, Y0, in ? 1 : 3); px(x, Y1, in ? 1 : 3);
+          for (y = Y0 + 2; y < Y1 - 1; y++) if (on ? !((t + y) & 1) : !(t % 6) && y % 4 == 0) px(x, y, on && in ? 2 : 3); }
+    }
+    for (k = 0; k < 11 && STEP[k] < 15 * tpp; k++) {}
+    st = STEP[k];
+    for (t = (at - 60 * tpp) / st; t <= (at + 60 * tpp) / st; t++) if (t >= 0 && t <= TAPE_END / st) { x = 60 + (int)(t * (st / tpp) + t * (st % tpp) / tpp - at / tpp); fill(x, Y1 + 2, 1, 2, 2); }
+    if (T.loop || T.marking) {
+        x = 60 + (int)((T.a - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, 1); fill(x, Y0 - 3, 4, 1, 1);
+        if (T.loop) { x = 60 + (int)((T.b - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, 1); fill(x - 3, Y0 - 3, 4, 1, 1); }
+    }
+    { int o[NPLACE], n = 0, i, j, near = S.p[sel].set ? lim_(S.p[sel].a / tpp - at / tpp + 60, -99, 999) : -99;                              /* the places, in the tape's order; two too near: the one chosen, else the first */
+      for (k = 0; k < NPLACE; k++) if (S.p[k].set) { for (i = n++; i && S.p[o[i - 1]].a > S.p[k].a; i--) o[i] = o[i - 1]; o[i] = k; }
+      for (j = 0; j < n; j++) { char d[2]; k = o[j]; t = S.p[k].a / tpp - at / tpp + 60; if (t < 3 || t > 116) continue; x = (int)t; if (k != sel && (x - last < 9 || (x > near - 9 && x < near + 9))) continue; last = x;
+        d[0] = (char)('1' + k); d[1] = 0; if (k == sel) inv(d, x - 2, 53, 1); else text(d, x - 2, 53, 2); fill(x, 62, 1, 3, k == sel ? 1 : 2); } }
+    fill(60, Y0 - 1, 1, Y1 - Y0 + 3, 7); fill(58, Y0 - 3, 5, 1, 7); fill(59, Y0 - 2, 3, 1, 7);   /* the head */
+    if (T.rec) fill(58, Y0, 5, Y1 - Y0 + 1, 7);
+    text(ZW[zoom == Z_LOOP && !(T.loop && T.b - T.a < 45 * SEC) ? Z_1M : zoom], 2, 93, 2);   /* (CLOSE with no loop: a minute) */
+    if (T.loop) { const char *s = secs(T.b - T.a); text(s, 118 - tw(s), 93, 1); }
+    /* all three hours: what has been recorded, the places, the window, the head */
+    for (x = 0; x < 118; x++) { int on = 0; for (k = 0; k < 92 && !on; k++) on = tape_heard(x * 92 + k); if (on) px(1 + x, 105, 1); else if (!(x & 1)) px(1 + x, 105, 3); }
+    for (k = 0; k < NPLACE; k++) if (S.p[k].set) px(1 + (int)(S.p[k].a / SEC / 92), 103, k == sel ? 1 : 2);
+    x = 1 + (int)(at / SEC / 92); fill(x, 104, 1, 3, 7);
+}
+static void first_words(void)                                  /* before the tape is found: what to do */
+{
+    if (!crow_here) { mid("NO CROW ON USB", 60, 1); mid("GLO TWICE:", 76, 2); mid("TURN HOST ON", 86, 2); return; }
+    if (T.link == LINK_NONE) { mid("W/ DIDN'T ANSWER", 60, 1); mid("SET IT TO TAPE,", 76, 2); mid("THEN PRESS PLAY", 86, 2); return; }
+    mid("SET W/ TO TAPE,", 60, 1); mid("THEN PRESS PLAY", 70, 1);
+    mid("PLAY STOPS THE", 86, 2); mid("SCRIPT ON CROW", 96, 2);
+}
+static void places_view(void)
+{
+    int k;
+    for (k = 0; k < NPLACE; k++) {
+        const place_t *p = &S.p[k]; const int x = k < 4 ? 3 : 64, y = 54 + (k & 3) * 14; char d[2]; d[0] = (char)('1' + k); d[1] = 0;
+        if (k == sel) inv(d, x, y, 1); else text(d, x, y, p->set ? 1 : 2);
+        if (!p->set) { text("-", x + 11, y, 3); continue; }
+        text(clock_(p->a), x + 11, y, k == T.place ? 1 : 2);
+        if (p->b > p->a) { int w = (int)((p->b - p->a) / (SEC / 5)); fill(x + 11, y + 9, lim_(w, 2, 41), 1, k == T.place ? 1 : 2); }
+    }
+}
+static void voice_view(void)
+{
+    int i;
+    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, on = held_[WK[i]] != 0; if (on) fill(x, 86, 6, 18, 1); else frame(x, 86, 6, 18, 2); }
+    if (keys_tape) { text("KEYS TURN THE TAPE", 6, 54, 2); if (T.link == LINK_TAPE) { const char *s = semis(S.semi); big(s, 60 - tw(s), 66, 1, 2); } }
+    else if (noted) { const char *s = notename(note_); big(s, 60 - tw(s), 60, 1, 2); }
+    else text("PLAY THE WHITE KEYS", 3, 62, 2);
+}
+static void clock_view(void)
+{
+    int i; const int at = T.rolling || T.bar ? T.bar >> 4 : -1;
+    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, h = i & 3 ? 8 : 14; if (i <= at) fill(x, 82 - h, 6, h, 1); else frame(x, 82 - h, 6, h, 2); }
+    mid(S.snap ? "MOVES WAIT FOR 1" : "MOVES COME AT ONCE", 92, 2);
+}
+static void setup_view(void)
+{
+    text("CROW", 3, 56, 2); text(crow_here ? "HERE" : host_on ? "NOT FOUND" : "HOST IS OFF", 33, 56, 1);
+    text("W/", 3, 70, 2); text(T.link == LINK_TAPE ? "ON TAPE" : T.link == LINK_NONE ? "NO ANSWER" : T.link == LINK_ASKING ? "ASKING" : "NOT ASKED YET", 33, 70, 1);
+    text("LOOP", 3, 84, 2); text(S.mark == MARK_LIVE ? "AS THE HEAD" : "PUT THERE", 33, 84, 1); text(S.mark == MARK_LIVE ? "PASSES" : "AFTER: A JUMP", 33, 94, 1);
+}
+static void about(void)
+{
+    static const char *const BY[] = {"BY THEO DAINIS", "ON TESSERA'S", "PLATFORM, FROM", "MELODEE, FELUCCA"};
+    char b[10] = "LOAD "; int i; char *d;
+    big("FERRIC", 60 - tw("FERRIC"), 14, 1, 2); mid(FE_BUILD, 34, 1);
+    d = n_(b + 5, host_cpu, 1); *d++ = '%'; *d = 0; mid(b, 45, 2); dash(56);
+    for (i = 0; i < 4; i++) mid(BY[i], 61 + i * 10, i ? 2 : 1);
+    mid("GPL-3.0", 101, 2);
+}
+static void dials(void)
+{
+    const place_t *p = &S.p[sel];
+    switch (page) {
+    case PG_TAPE: dial(0, "SPD", semis(S.semi), (S.semi + 24) * 1000 / 48); dial(1, "ERASE", num(S.erase), S.erase * 10); dial(2, "IN", num(S.in), S.in * 10); dial(3, "MON", num(S.mon), S.mon * 10); break;
+    case PG_PLACES:
+        if (!p->set) { char t[] = "PLACE 1 IS EMPTY"; t[6] = (char)('1' + sel); text(t, 3, 16, 1); text("HOLD SAVE, PRESS SEL", 1, 29, 2); break; }
+        dial(0, "START", secs(p->a), (int)(p->a / (TAPE_END / 1000))); dial(1, "LEN", p->b > p->a ? len_(p->b - p->a) : "-", p->b > p->a ? lim_((int)((p->b - p->a) / (SEC / 50)), 0, 1000) : 0);
+        dial(2, "SPD", semis(p->semi), (p->semi + 24) * 1000 / 48); list(3, "DIR", p->rev ? "REV" : "FWD"); break;
+    case PG_VOICE: list(0, "KEYS", keys_tape ? "TAPE" : "VOICE"); dial(1, "TONE", num(Vo.tone), Vo.tone * 10); dial(2, "ATK", num(Vo.atk), Vo.atk * 10); dial(3, "DEC", num(Vo.dec), Vo.dec * 10); break;
+    case PG_CLOCK: dial(0, "BPM", num(S.bpm), (S.bpm - 30) * 1000 / 210); list(1, "SNAP", S.snap ? "ON" : "OFF"); break;
+    case PG_SETUP: list(0, "HOST", host_on ? "ON" : host_wants ? "..." : "OFF"); list(1, "MARK", S.mark == MARK_LIVE ? "LIVE" : "PUT"); if (S.mark == MARK_LIVE) dial(2, "EARLY", num(S.early), S.early * 1000 / 60); list(3, "INK", INKN[ui_ink]); break;
+    default: return;
+    }
+    dash(50);
+}
+static void lights(void)
+{
+    static const uint8_t PB[PG_COUNT] = {B_HOME, B_EDIT, B_ENV, B_ARP, B_GLO, B_GLO, B_GLO};
+    const int blink = (int)(tt * 4.f) & 1; int i;
+    for (i = 0; i < 16; i++) led_key[WK[i]] = held_[WK[i]] ? 2 : (WK[i] + 5) % 12 == 0 ? 1 : 0;
+    led_key[BK[0]] = S.rev ? 2 : 1; led_key[BK[1]] = led_key[BK[2]] = T.loop ? 1 : 0; led_key[BK[3]] = T.brake ? 2 : 1;
+    for (i = 0; i < 7; i++) led_key[BK[4 + i]] = !S.p[i].set ? 0 : T.place == i ? 2 : 1;
+    for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
+    led_btn[PB[page]] = 2; led_btn[B_LFO] = keys_tape ? 2 : 1;
+    led_btn[B_PLAY] = T.wait == C_PLAY ? blink * 2 : T.rolling ? 2 : 1;
+    led_btn[B_REC] = T.wait == C_REC ? blink * 2 : T.rec ? 2 : 1;
+    led_btn[B_SEQ] = T.wait == C_MARK || T.marking ? blink * 2 : T.loop ? 2 : 1;
+}
+void ui_draw(void)
+{
+    static const char *const SAID[] = {"", "NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP"};
+    const float dt = 1.f / 30.f; int i;
+    tt += dt; if (tt > 60000.f) tt = 0;
+    if (said_ != T.said) { said_ = T.said; if (T.say < 7) say_(SAID[T.say]); }
+    for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
+    if (msg_t > 0) msg_t -= dt;
+#ifdef FE_TEST
+    txn = 0;
+#endif
+    for (i = 0; i < 120 * 120; i++) fb[i] = 0;
+    shore_step(dt);
+    dials();
+    switch (page) {
+    case PG_TAPE: if (T.link == LINK_TAPE) map_view(); else first_words(); break;
+    case PG_PLACES: places_view(); break;
+    case PG_VOICE: voice_view(); break;
+    case PG_SHORE: shore_view(); break;
+    case PG_CLOCK: clock_view(); break;
+    case PG_SETUP: setup_view(); break;
+    default: about(); break;
+    }
+    head(); foot(page);
+    lights();
+}

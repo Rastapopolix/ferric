@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * The panel and every page: words squeezed, touching or off the screen, colours that aren't Tessera's; and pictures of them
+ * (build/shots, for tools/sheet.py): test.sh */
+#define FE_TEST
+#include "../src/ui.c"
+#include "wtape.h"
+#include <stdio.h>
+#include <string.h>
+static int bad, pics, clash;
+static void ok(const char *n, int v) { printf("%s %s\n", v ? "ok  " : "FAIL", n); if (!v) bad = 1; }
+static void ms(int m) { uint8_t b[65]; uint32_t n; float o[32]; static float left; static int fr; for (left += (float)m * 44.1f; left >= 32; left -= 32) { crow_here = (uint8_t)W.plugged; tape_block(32); syn_run(o, 32); while ((n = wire_take(b, 64))) wt_line(b, n); wt_run(o, 0, 32); while ((n = wt_say(b, 64))) wire_in(b, n); if (++fr % 46 == 0) ui_draw(); } }
+static void check(void)
+{
+    int i, j; ui_draw(); pics++;
+    for (i = 0; i < txn; i++) {
+        if (tx_[i].x < 0 || tx_[i].x + tx_[i].w > 120 || tx_[i].y < 0 || tx_[i].y + tx_[i].h > 120) { if (clash++ < 8) printf("     off the screen: %s, page %d\n", tx_[i].s, page); }
+        for (j = 0; j < i; j++) if (tx_[i].x < tx_[j].x + tx_[j].w + 3 && tx_[j].x < tx_[i].x + tx_[i].w + 3 && tx_[i].y <= tx_[j].y + tx_[j].h && tx_[j].y <= tx_[i].y + tx_[i].h) { if (clash++ < 8) printf("     touching: %s and %s, page %d\n", tx_[j].s, tx_[i].s, page); }
+    }
+}
+static void press(int b) { ui_btn(b, 1); ms(2); ui_btn(b, 0); ms(2); }
+static void with_save(int b) { ui_btn(B_SAVE, 1); press(b); ui_btn(B_SAVE, 0); }
+static void shot(const char *n) { char p[80]; FILE *f; int i; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); if (!f) return; fprintf(f, "P6 120 120 255\n"); for (i = 0; i < 14400; i++) { uint32_t c = ui_rgb(fb[i]); fputc((int)(c >> 16), f); fputc((int)(c >> 8 & 255), f); fputc((int)(c & 255), f); } fclose(f); }
+static void boot(void) { tape_boot(44100); syn_boot(44100); wt_boot(); ui_boot(); ui_day = ui_ink = 0; ms(40); S.bpm = 120; }
+static void quiet(void) { msg_t = 0; memset(knob_t, 0, sizeof knob_t); }
+int main(void)
+{
+    int i, j, k;
+    boot(); W.plugged = 0; ms(40); quiet(); shot("no-crow"); W.plugged = 1; ms(40); shot("first");
+    ok("PLAY from the panel", (press(B_PLAY), ms(1500), T.rolling && W.play));
+    W.at = 62; ms(700); quiet(); shot("tape");
+    ui_key(7, 1); ms(300); ok("a white key is heard on W/'s input, and the tape's speed stays", S.semi == 0 && held_[7] == 60); ui_key(7, 0);
+    press(B_REC); ms(200); shot("rec-waits"); ms(2500); quiet(); shot("rec"); ok("REC, on the bar", T.rec && W.rec); press(B_REC); ms(2100); ok("  and out on one", !T.rec);
+    press(B_SEQ); ms(2100); quiet(); shot("marking"); press(B_SEQ); ms(2400); quiet(); shot("loop"); ok("SEQ twice: a loop of a bar", T.loop && (T.b - T.a + SEC) / (2 * SEC) >= 1);
+    ui_enc(K_ALGO, 1); ms(700); quiet(); shot("loop-minute"); ui_enc(K_ALGO, -1);
+    ui_btn(B_SAVE, 1); ui_key(10, 1); ui_key(10, 0); ms(5); ui_btn(B_SAVE, 0); ok("SAVE and the fifth black key: place 1 kept", S.p[0].set && S.p[0].b > S.p[0].a);
+    ui_enc(K_SELECT, 7); with_save(B_SEL); ok("place 8, which has no key: SELECT, then SAVE and SEL", S.p[7].set && sel == 7);
+    for (i = 1; i < 7; i++) { S.p[i].set = 1; S.p[i].a = (20 + i * 400 * i) * SEC; S.p[i].b = i & 1 ? S.p[i].a + i * 3 * SEC : S.p[i].a; } S.p[1].a = 66 * SEC; S.p[1].b = 70 * SEC; S.p[2].a = S.p[2].b = 80 * SEC;
+    ui_enc(K_SELECT, -7); ui_enc(K_ALGO, 1); ms(800); quiet(); shot("places-on-tape"); press(B_EDIT); quiet(); shot("places");
+    i = S.p[0].a; ui_enc(K_1, 5); ms(5); ok("START, five clicks: 50 ms later, W/'s own loop as it was", S.p[0].a == i + 50 * TU && T.a == i); press(B_FX); ms(5); ok("  UNDO", S.p[0].a == i);
+    ui_enc(K_4, 1); ms(5); ok("  DIR", S.p[0].rev); with_save(B_OCTD); ms(5); ok("  SAVE and OCT-: UNDO too", !S.p[0].rev);
+    press(B_ENV); ui_key(7, 1); ms(200); quiet(); shot("voice"); ui_key(7, 0); press(B_LFO); ui_key(14, 1); ms(300); ok("LFO: the keys turn the tape", S.semi == 7 && W.speed > 1.4); quiet(); shot("keys-tape"); ui_key(14, 0); ui_key(7, 1); ui_key(7, 0); press(B_LFO); ms(100);
+    ui_key(7, 1); press(B_OCTU); ui_key(7, 0); ms(400); for (k = i = 0; i < 27; i++) k += held_[i]; ok("a key let go after OCT+: its own note ends", !k); press(B_OCTD);
+    ui_key(8, 1); ms(1000); ok("the fourth black key, held: the motor stops", W.speed == 0 && T.rolling); ui_key(8, 0); ms(600); ok("  let go: it starts", W.speed == 1);
+    press(B_ARP); for (i = 0; i < 6; i++) { ui_key(WK[i * 2], 1); ms(140); ui_key(WK[i * 2], 0); } quiet(); shot("shore-rain"); press(B_REC); ms(2300); quiet(); shot("shore-boat"); press(B_REC); ms(2100);
+    with_save(B_GLO); quiet(); shot("shore-day"); press(B_HOME); quiet(); shot("tape-day"); with_save(B_GLO);
+    press(B_GLO); ms(600); quiet(); shot("clock"); press(B_GLO); quiet(); shot("setup"); press(B_GLO); host_cpu = 23; shot("about");
+    ui_btn(B_SAVE, 1); ui_enc(K_SELECT, -6); ok("SAVE and SELECT turn the pages; the place stays", page == PG_TAPE && sel == 0); quiet(); shot("tabs"); ui_btn(B_SAVE, 0);
+    press(B_SEQ); ms(600); T.at = 5400 * SEC; ld_at = 21600; page = PG_SHORE; S.p[1].a = 5408 * SEC; shore_step(.03f); T.rolling = 0; ld_stars = 22; shot("shore-full-moon");
+    /* every value beside every other, on every page */
+    for (k = 0; k < PG_COUNT; k++) for (i = 0; i < 4; i++) {
+        boot(); T.link = LINK_TAPE; page = (uint8_t)k; for (j = 0; j < NPLACE; j++) { S.p[j].set = 1; S.p[j].a = j * 1200 * SEC; S.p[j].b = S.p[j].a + (j & 1 ? 44 * SEC : 3500 * SEC); }
+        for (j = 0; j < 130; j++) { int a, v = j;
+            for (a = 0; a < 4; a++) { v = a == i ? j : (j * 37 + a * 11) % 130; if (k == PG_TAPE) { if (!a) S.semi = (int8_t)(v % 49 - 24); if (a == 1) S.erase = (uint8_t)(v % 101); if (a == 2) S.in = (uint8_t)(v % 101); if (a == 3) S.mon = (uint8_t)(v % 101); }
+              if (k == PG_PLACES) { if (!a) S.p[sel].a = v * 83 * SEC + v * 7 * TU; if (a == 1) S.p[sel].b = S.p[sel].a + (v < 3 ? 0 : v * v * SEC / 9); if (a == 2) S.p[sel].semi = (int8_t)(v % 49 - 24); if (a == 3) S.p[sel].rev = v & 1; }
+              if (k == PG_VOICE) { if (!a) keys_tape = v & 1; if (a == 1) Vo.tone = (uint8_t)(v % 101); if (a == 2) Vo.atk = (uint8_t)(v % 101); if (a == 3) Vo.dec = (uint8_t)(v % 101); }
+              if (k == PG_CLOCK) { if (!a) S.bpm = (uint8_t)(30 + v * 210 / 130); if (a == 1) S.snap = v & 1; }
+              if (k == PG_SETUP) { if (!a) host_on = v & 1, host_wants = v >> 1 & 1; if (a == 1) S.mark = v & 1; if (a == 2) S.early = (uint8_t)(v % 61); if (a == 3) ui_ink = (uint8_t)(v % NINK); } }
+            knob_t[i] = .9f; msg_t = 0; T.wait = 0; T.rec = 0; T.at = j * 80 * SEC; T.loop = j & 1; T.a = T.at - 3 * SEC; if (T.a < 0) T.a = 0; T.b = T.a + (j + 1) * SEC; zoom = (uint8_t)(j % NZOOM); T.link = (uint8_t)(k == PG_TAPE ? LINK_TAPE : j % 4); T.rolling = 1; save_on = j % 5 == 0; note_ = (uint8_t)(24 + j % 90); noted = 1; host_cpu = (uint8_t)(j % 101); crow_here = j % 7 != 0; T.place = (int8_t)(j % 9 - 1);
+            check(); } }
+    boot(); { static const uint8_t WC[] = {C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_GO}; for (i = 0; i < 7; i++) for (j = 0; j < 16; j++) { T.wait = WC[i]; T.rec = T.marking = j & 1; T.link = LINK_TAPE; T.at = TAPE_END; T.rolling = 1; check(); } T.wait = 0; T.rec = T.marking = 0; }
+    { static const char *const M[] = {"NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP", "KEYS: VOICE", "TEN MINUTES", "OCT +2", "KEPT"}; for (i = 0; i < 10; i++) { say_(M[i]); check(); } msg_t = 0; }
+    for (i = 0; i < 4; i++) { T.link = (uint8_t)i; crow_here = i > 0; check(); }
+    printf("     %d pictures\n", pics); ok("every value on every page: no word squeezed, touching or off the screen", !clash);
+    { static const uint32_t OKC[] = {0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0, 0xECE8DC}; int no = 0;
+      for (ui_day = 0; ui_day < 2; ui_day++) for (ui_ink = 0; ui_ink < NINK; ui_ink++) for (i = 0; i < 8; i++) { int in = i == 2 || i == 3; for (j = 0; j < 17; j++) in |= ui_rgb(i) == OKC[j]; no += !in; } ok("only Tessera's colours", !no); ui_day = ui_ink = 0; }
+    /* anything pressed, any order */
+    { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
+    puts(bad ? "FAILED" : "all passed"); return bad;
+}
