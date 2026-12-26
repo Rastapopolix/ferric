@@ -227,7 +227,7 @@ static void map_view(void)
 }
 static void first_words(void)                                  /* before the tape is found: what to do */
 {
-    const int other = (int)(tt * .4f) & 1;                     /* two lines under the tape, by turns */
+    const int other = (int)((tt > BOOT_S ? tt - BOOT_S : 0) * .3f) & 1;                  /* two lines under the tape, by turns */
     strip(1.f);
     if (!crow_here) { mid("NO CROW ON USB", 54, 1); mid("GLO TWICE: HOST ON", 95, 1); return; }
     mid(T.link == LINK_NONE ? "W/ DIDN'T ANSWER" : "SET W/ TO TAPE", 54, 1);
