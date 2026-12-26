@@ -8,13 +8,13 @@
  *   rain          a drop for each key you play, low notes at the left
  *   stars         out when nothing has been played or recorded for a while
  * Left out, as nothing here would move them: clouds, mist. It changes no sound and no setting. */
-enum { LE_NONE, LE_TORII, LE_BUDDHA, LE_PAGODA, LE_LANTERN, LE_PINE, LE_CHERRY, LE_BRIDGE };
+enum { LE_NONE, LE_TORII, LE_BUDDHA, LE_PAGODA, LE_LANTERN, LE_PINE, LE_CHERRY, LE_BRIDGE, LE_LAST };
 static const uint16_t LAND_PICS[] = {                          /* bit w - 1 the left column; the bridge: its left half */
     0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E, 0x1FC, 0x272, 0x4F9, 0x4F9, 0x471, 0x5FD, 0x376, 0x7FF, 0x7FF, 0x3FE,
     0x20, 0x20, 0x70, 0x104, 0xF8, 0x50, 0x202, 0x1FC, 0x88, 0x401, 0x3FE, 0x104, 0x104, 0x3FE, 0x20, 0xF8, 0x3FE, 0x18C, 0x1FC, 0x70, 0x70, 0x70, 0x1FC, 0x3FE,
     0x78, 0x1FE, 0x20, 0x3E0, 0x7F7, 0x5F, 0x60, 0x20, 0x20, 0x70, 0x2A0, 0x5D4, 0xBEA, 0x15F4, 0xAEA, 0x4A8, 0xC0, 0x40, 0x40, 0xE0,
     0x5, 0x17, 0x58, 0x60, 0x187, 0x118, 0x220, 0x440, 0x40, 0x80, 0x80, 0x80};
-static const uint8_t LAND_PIC[8][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10}, {54, 13, 10}, {64, 21, 12}};
+static const uint8_t LAND_PIC[9][3] = {{0, 0, 0}, {0, 11, 10}, {10, 11, 10}, {20, 11, 14}, {34, 11, 10}, {44, 11, 10}, {54, 13, 10}, {64, 21, 12}, {0, 25, 17}};
 static const int8_t LAND_SIN[64] = {0, 12, 25, 37, 49, 60, 71, 81, 90, 98, 106, 112, 117, 122, 125, 126, 127, 126, 125, 122, 117, 112, 106, 98, 90, 81, 71, 60, 49, 37, 25, 12,
     0, -12, -25, -37, -49, -60, -71, -81, -90, -98, -106, -112, -117, -122, -125, -126, -127, -126, -125, -122, -117, -112, -106, -98, -90, -81, -71, -60, -49, -37, -25, -12};
 /* the boat, Tessera MIDI's: a boatman in his kasa poling a roofed wasen */
@@ -27,6 +27,25 @@ static const char LAND_BOAT[7][22] = {
     "#####################",
     ".##################..",
 };
+/* who waits on the shore after the last, where the three hours end: # ink, o dim */
+static const char LAND_LAST[17][26] = {
+    ".............##..........",
+    "............####.........",
+    "....########.##..........",
+    "............o##o.........",
+    "...........ooooo.........",
+    "...#..#...oooooo.........",
+    "...#..#...ooooooo........",
+    "...####...oooooooo.......",
+    "..######.#.ooooo.####....",
+    ".#.#######.oooo.######...",
+    ".#############.########..",
+    "..###.#################..",
+    "......#################..",
+    ".......####....###.###...",
+    ".......#.##....##...##...",
+    ".......#..#....#.....#...",
+    ".......#..#....#.....#..."};
 #define LH 62                                                  /* the shore's row */
 #define LSEED 0xF3221CB5u
 static float ld_at, ld_rip, ld_stars, ld_quiet; static uint8_t hill[120];
@@ -45,6 +64,7 @@ static int32_t land_sky0(int32_t x, uint32_t sec)              /* Tessera's hill
 static int land_el(int sec)                                    /* the landmark of the place kept on this shore */
 {
     int k;
+    if (sec == TAPE_S / 30) return LE_LAST;
     for (k = 0; k < NPLACE - 1; k++) if (S.p[k].set && S.p[k].a / (30 * SEC) == sec) return k + 1;
     return LE_NONE;
 }
@@ -102,6 +122,17 @@ static void land_thing(int el, int gx)
     }
     if (lamp) fill(gx + 4, gy + 3, 3, 1, 1);
 }
+static void land_last(int gx)                                  /* he looks back along the tape; the ox's tail goes now and then */
+{
+    int r, c, gy = land_top(gx + 12) + 1 - 17, tail = (int)(tt * 3.f) % 14; const int by = gy + 16;
+    if (gx >= 120 || gx <= -25) return;
+    for (r = 0; r < 17; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, 3, 0);
+    for (r = 0; r < 17; r++) for (c = 0; c < 25; c++) if (LAND_LAST[r][c] != '.') {
+        int y = 2 * LH - (gy + r) + (by - LH) + 1, sh = ((int)ld_rip + (16 - r) / 2) % 3 - 1;
+        px(gx + c, gy + r, LAND_LAST[r][c] == 'o' ? 2 : 1); if (!((gx + c + y) & 1)) px(gx + c + sh, y, 3);
+    }
+    for (r = 0; r < 5; r++) px(gx + 23 + (tail == 1 || tail == 3 ? r / 2 : r == 4), gy + 10 + r, 1);
+}
 static void shore_view(void)
 {
     int i, x, y, at = rd(ld_at), p = (int)((float)(T.at / TU) * (1024.f / 1000.f / (float)TAPE_S)), mx = 8 + p * 104 / 1024, my, stars = rd(ld_stars);
@@ -131,7 +162,7 @@ static void shore_view(void)
         if (y0 < LH) px(x, y0, 2);
         for (y = y0 + 1 + (((x + at) ^ y0) & 1); y < LH; y += 2) px(x, y, 2);
     }
-    for (i = 0; i < 2; i++) { int q = at / 120 + i, g = gate(q); if (gate_[g].el) land_thing(gate_[g].el, gate_[g].x + i * 120 - at % 120); }
+    for (i = 0; i < 2; i++) { int q = at / 120 + i, g = gate(q); if (gate_[g].el == LE_LAST) land_last(gate_[g].x + i * 120 - at % 120); else if (gate_[g].el) land_thing(gate_[g].el, gate_[g].x + i * 120 - at % 120); }
     fill(0, LH, 120, 1, 1);
     for (i = 0, y = LH + 3; i < 6; i++, y += 4) { int w = 7 - i, sh = ((int)ld_rip + i) % 3 - 1; for (x = 0; x < w; x += 2) px(mx - w / 2 + x + sh, y, 2); }
     for (i = 0; i < 8; i++) if (drop_[i].r > 0) {

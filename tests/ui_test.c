@@ -70,6 +70,8 @@ int main(void)
     printf("     %d pictures\n", pics); ok("every value on every page: no word squeezed, touching or off the screen", !clash);
     { static const uint32_t OKC[] = {0xFFB0D8, 0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0, 0xECE8DC}; int no = 0;
       for (ui_day = 0; ui_day < 2; ui_day++) for (ui_ink = 0; ui_ink < NINK; ui_ink++) for (i = 0; i < 8; i++) { int in = i == 2 || i == 3; for (j = 0; j < (int)(sizeof OKC / sizeof OKC[0]); j++) in |= ui_rgb(i) == OKC[j]; no += !in; } ok("only Tessera's colours", !no); ui_day = ui_ink = 0; ok("Ferric's own ink is pink, crimson by day", ui_rgb(1) == 0xFFB0D8 && (ui_day = 1, ui_rgb(1) == 0x8C102E)); ui_day = 0; }
+    { int e, n = 0; boot(); page = PG_SHORE; for (e = 0; e < TAPE_S / 30; e++) n += land_el(e) == LE_LAST;   /* the last shore */
+      T.at = TAPE_END; T.loop = 0; ld_at = (float)(TAPE_S * 4); for (i = 0; i < 40; i++) { tt += .1f; check(); } ok("the last shore: only past the end, and it moves nothing", !n && land_el(TAPE_S / 30) == LE_LAST && T.at == TAPE_END); }
     /* anything pressed, any order */
     { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
     puts(bad ? "FAILED" : "all passed"); return bad;
