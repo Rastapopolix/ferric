@@ -164,6 +164,7 @@
 #define fill fe_fill
 #define first fe_first
 #define first_words fe_first_words
+#define fish_ fe_fish_
 #define fl fe_fl
 #define foot fe_foot
 #define frac fe_frac
@@ -205,6 +206,8 @@
 #define land_walk fe_land_walk
 #define later fe_later
 #define ld_at fe_ld_at
+#define ld_cov fe_ld_cov
+#define ld_drift fe_ld_drift
 #define ld_quiet fe_ld_quiet
 #define ld_rip fe_ld_rip
 #define ld_stars fe_ld_stars
@@ -273,7 +276,11 @@
 #define set_t_ fe_set_t_
 #define setup_view fe_setup_view
 #define shade fe_shade
+#define shore_clouds fe_shore_clouds
 #define shore_drop fe_shore_drop
+#define shore_fish fe_shore_fish
+#define shore_sky fe_shore_sky
+#define shore_splash fe_shore_splash
 #define shore_step fe_shore_step
 #define shore_view fe_shore_view
 #define sine fe_sine
@@ -327,6 +334,7 @@
 #define waits fe_waits
 #define want_milli fe_want_milli
 #define was_here fe_was_here
+#define went_ fe_went_
 #define wire_alive fe_wire_alive
 #define wire_ask fe_wire_ask
 #define wire_boot fe_wire_boot

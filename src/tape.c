@@ -106,7 +106,7 @@ static void go(int k)
     if (S.semi != p->semi || S.rev != p->rev) { change(0); S.semi = p->semi; S.rev = p->rev; }
     wire_place(p->a, p->b, 0);
     if (p->b > p->a) to_loop(p->a, p->b); else { T.loop = T.marking = 0; T.at = p->a; frac = 0; moved(); }
-    T.place = (int8_t)k;
+    T.place = (int8_t)k; T.went++;
 }
 static void keep(int k)
 {

@@ -84,7 +84,7 @@ void ui_boot(void)
 {
     int i;
     page = PG_TAPE; sel = 0; zoom = Z_LOOP; keys_tape = 0; oct_ = 0; noted = 0; msg_t = 0; said_ = T.said; save_on = 0; tt = 0; nbi = 0;
-    ld_at = ld_rip = ld_quiet = 0; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
+    ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
     boot_t = .001f; about_t = 0; about_n = 0;
@@ -335,7 +335,7 @@ void ui_draw(void)
     txn = 0;
 #endif
     for (i = 0; i < FE_FB; i++) fb[i] = 0;
-    shore_step(dt);
+    shore_step(dt); shore_sky(dt);
     lights();
 #ifdef FE_WIDE
     if (ui_view) { site_view(); return; }
