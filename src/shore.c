@@ -141,18 +141,36 @@ static void land_thing(int el, int gx)
     }
     if (lamp) fill(gx + 4, gy + 3, 3, 1, 1);
 }
-static void land_last(int gx)                                  /* on the near bank, so the hills are far behind him; the ox's tail goes now and then */
+static float land_walk;                                        /* how far he has ridden along the bank, in dots: the tape's own place */
+static void land_leg(float hx, int gy, float ph, int fore, int c)   /* one leg: planted for two thirds of its round, then lifted forward */
 {
-    int r, c, x, y, gy = 104 - LASTH, flick = (int)(tt * 3.f) % 14; char k;
-    if (gx >= 120 + 18 || gx <= -LASTW) return;
-    for (x = gx - 18 < 0 ? 0 : gx - 18; x < 120; x++) {         /* the bank: it comes with him, and goes on */
-        int d = x - gx + 18, h = d < 15 ? d / 3 : 5 - (land_sin(x * 5 - gx * 5) > 90 && d > 60), y0 = 108 - h;
-        fill(x, y0 - 1, 1, 109 - y0, 0); px(x, y0, 1); for (y = y0 + 2; y < 108; y++) if (!((x - gx + y * 2) & 3)) px(x, y, 2);
+    float f, up = 0, fx, kx; int y, y1; ph -= (float)(int)ph; if (ph < 0) ph += 1.f;
+    if (ph < 0.66f) f = 5.f - ph * 15.1f; else { f = (ph - 0.66f) * 2.94f; up = 3.2f * fsin(f * 3.1415927f); f = -5.f + 10.f * f; }
+    fx = hx + f; y1 = 33 - rd(up); kx = hx + f * 0.45f + (fore ? up * 0.7f : -1.2f + up * 0.3f);
+    for (y = c == 1 ? 21 : 25; y <= y1; y++) {   /* (a far one: from under the belly) */
+        float t = y < 28 ? (float)(y - 21) / 7.f : (float)(y - 28) / (float)(y1 - 28 > 0 ? y1 - 28 : 1), x = y < 28 ? hx + (kx - hx) * t : kx + (fx - kx) * t;
+        int w = y < 24 ? 5 : y < 27 ? 4 : y < y1 - 1 ? 2 : 3;
+        fill(rd(x) - w / 2, gy + y, w, 1, c);
+    }
+}
+static void land_last(int at)                                  /* on the near bank, so the hills are far behind him. The tape walks him in, and back */
+{
+    static const char BELLY[3][LASTW + 1] = {"..######################x#........", "...######################.........", ".........##############..........."};
+    int r, c, x, y, end = TAPE_S * 4, gx = 47 - 2 * (end - at), gy, there = end - at < 1, bob; float ph = land_walk / 16.f + 0.62f; char k; const char *q;
+    if (at < end - 250) return;
+    for (x = 0; x < 120; x++) {                                /* the bank */
+        int d = x + at - end + 130, h = d < 0 ? 0 : d < 15 ? d / 3 : 5, y0 = 108 - h;
+        if (!h) continue;
+        fill(x, y0 - 1, 1, 109 - y0, 0); px(x, y0, 1); for (y = y0 + 2; y < 108; y++) if (!((d + y * 2) & 3)) px(x, y, 2);
         if (d > 8 && (d * 7) % 23 < 2) px(x, y0 - 1, 2);
     }
-    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if (LAND_LAST[r][c] != '.') fill(gx + c - 1, gy + r - 1, 3, r < LASTH - 1 ? 3 : 1, 0);
-    for (r = 0; r < LASTH; r++) for (c = 0; c < LASTW; c++) if ((k = LAND_LAST[r][c]) == '#' || k == 'o') px(gx + c, gy + r, k == 'o' ? 2 : 1);
-    if (flick == 1 || flick == 3) for (r = 0; r < 3; r++) px(gx + 1 - r, gy + 21 + (r > 1), 1);
+    if (gx <= -LASTW) return;
+    bob = !there && ((int)(ph * 4.f + 400.f) & 1); gy = 104 - LASTH;
+    for (r = 0; r < (there ? LASTH : 27); r++) { q = there || r < 24 ? LAND_LAST[r] : BELLY[r - 24]; for (c = 0; c < LASTW; c++) if (q[c] != '.') fill(gx + c - 1, gy - bob + r - 1, 3, r < LASTH - 1 ? 3 : 1, 0); }
+    if (!there) { land_leg((float)gx + 9.f, gy, ph + .5f, 0, 2); land_leg((float)gx + 20.f, gy, ph + .75f, 1, 2); }
+    for (r = 0; r < (there ? LASTH : 27); r++) { q = there || r < 24 ? LAND_LAST[r] : BELLY[r - 24]; for (c = 0; c < LASTW; c++) if ((k = q[c]) == '#' || k == 'o') px(gx + c, gy - bob + r, k == 'o' ? 2 : 1); }
+    if (!there) { land_leg((float)gx + 5.f, gy, ph, 0, 1); land_leg((float)gx + 22.f, gy, ph + .25f, 1, 1); }
+    c = there ? (int)(tt * 3.f) % 14 : (int)(ph * 4.f + 400.f) & 3; if (c == 1 || c == 3) for (r = 0; r < 3; r++) px(gx + 1 - r, gy - bob + 21 + (r > 1), 1);
 }
 static void shore_view(void)
 {
@@ -202,5 +220,5 @@ static void shore_view(void)
         }
         if (T.rec) { for (r = 0; r < 3; r++) px(bx + 16 + (r & 1), by + 8 + r * 2, 7); }
     }
-    for (i = 0; i < 2; i++) if (land_el(at / 120 + i) == LE_LAST) land_last(gate_[gate(at / 120 + i)].x + i * 120 - at % 120);
+    land_walk = (ld_at - (float)(TAPE_S * 4)) * 3.f; land_last(at);
 }

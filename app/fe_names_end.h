@@ -219,11 +219,13 @@
 #undef land_disc
 #undef land_el
 #undef land_last
+#undef land_leg
 #undef land_sin
 #undef land_sky
 #undef land_sky0
 #undef land_thing
 #undef land_top
+#undef land_walk
 #undef later
 #undef ld_at
 #undef ld_quiet

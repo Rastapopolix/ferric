@@ -196,11 +196,13 @@
 #define land_disc fe_land_disc
 #define land_el fe_land_el
 #define land_last fe_land_last
+#define land_leg fe_land_leg
 #define land_sin fe_land_sin
 #define land_sky fe_land_sky
 #define land_sky0 fe_land_sky0
 #define land_thing fe_land_thing
 #define land_top fe_land_top
+#define land_walk fe_land_walk
 #define later fe_later
 #define ld_at fe_ld_at
 #define ld_quiet fe_ld_quiet
