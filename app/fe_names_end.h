@@ -65,6 +65,8 @@
 #undef LAND_PIC
 #undef LAND_PICS
 #undef LAND_SIN
+#undef LASTH
+#undef LASTW
 #undef LE_BRIDGE
 #undef LE_BUDDHA
 #undef LE_CHERRY
