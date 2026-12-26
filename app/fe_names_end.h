@@ -50,6 +50,8 @@
 #undef FBH
 #undef FBW
 #undef FE_FB
+#undef FISHX
+#undef FISHY
 #undef II_MAX
 #undef INKN
 #undef K_1
@@ -187,6 +189,7 @@
 #undef fill
 #undef first
 #undef first_words
+#undef fish_
 #undef fl
 #undef foot
 #undef frac
@@ -228,6 +231,8 @@
 #undef land_walk
 #undef later
 #undef ld_at
+#undef ld_cov
+#undef ld_drift
 #undef ld_quiet
 #undef ld_rip
 #undef ld_stars
@@ -296,7 +301,11 @@
 #undef set_t_
 #undef setup_view
 #undef shade
+#undef shore_clouds
 #undef shore_drop
+#undef shore_fish
+#undef shore_sky
+#undef shore_splash
 #undef shore_step
 #undef shore_view
 #undef sine
@@ -350,6 +359,7 @@
 #undef waits
 #undef want_milli
 #undef was_here
+#undef went_
 #undef wire_alive
 #undef wire_ask
 #undef wire_boot

@@ -28,6 +28,7 @@ typedef struct {                                               /* the engine's, 
     uint8_t wait;                                              /* a move waits for the bar (its command's number) */
     uint8_t bar;                                               /* 0 .. 255 through the bar */
     int8_t place;                                              /* the place last gone to, -1 none */
+    uint8_t went;                                              /* counts the goings: SHORE's fish */
     int32_t at, a, b;                                          /* the head; the loop */
     uint8_t say; uint32_t said;                                /* a word for the screen, and how many there have been */
 } live_t;

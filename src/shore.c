@@ -7,7 +7,9 @@
  *   the moon      how far along the three hours: its arc and its phase. By day the sun
  *   rain          a drop for each key you play, low notes at the left
  *   stars         out when nothing has been played or recorded for a while
- * Left out, as nothing here would move them: clouds, mist. It changes no sound and no setting. */
+ *   clouds        ERASE: none at 0, where a take is laid over what is there; overcast at 100, where it replaces it
+ *   a fish        leaps when the tape lands on a place you went to
+ * Left out, as nothing here would move it: mist. It changes no sound and no setting. */
 enum { LE_NONE, LE_TORII, LE_BUDDHA, LE_PAGODA, LE_LANTERN, LE_PINE, LE_CHERRY, LE_BRIDGE, LE_LAST };
 static const uint16_t LAND_PICS[] = {                          /* bit w - 1 the left column; the bridge: its left half */
     0x401, 0x7FF, 0x3FE, 0x124, 0x7FF, 0x104, 0x104, 0x104, 0x104, 0x38E, 0x1FC, 0x272, 0x4F9, 0x4F9, 0x471, 0x5FD, 0x376, 0x7FF, 0x7FF, 0x3FE,
@@ -67,7 +69,8 @@ static const char LAND_LAST[LASTH][LASTW + 1] = {
     "..###.....ooo....ooo....####......"};
 #define LH 62                                                  /* the shore's row */
 #define LSEED 0xF3221CB5u
-static float ld_at, ld_rip, ld_stars, ld_quiet; static uint8_t hill[120];
+static float ld_at, ld_rip, ld_stars, ld_quiet, ld_cov, ld_drift, fish_; static uint8_t went_;   /* fish_: 0 none, < 0 waiting for the coast, else 0 .. 1 in the air */
+static uint8_t hill[120];
 static struct { int16_t sec; uint8_t el, x, p; } gate_[4];
 static struct { float r; int16_t x, y; } drop_[8]; static uint32_t dropn;
 
@@ -121,6 +124,33 @@ static void shore_step(float dt)
     d = ld_quiet > 8.f ? 22.f : 4.f; ld_stars += (d - ld_stars) * (d > ld_stars ? 0.02f : 0.08f);
     ld_rip += dt * (T.rolling ? 12.5f : 2.5f); if (ld_rip > 3000.f) ld_rip -= 3000.f;
     for (i = 0; i < 8; i++) if (drop_[i].r > 0) { drop_[i].r += dt * 9.f; if (drop_[i].r > 13.f) drop_[i].r = 0; }
+}
+static void shore_splash(int x, int y) { int k = (int)(dropn++ & 7u); drop_[k].x = (int16_t)x; drop_[k].y = (int16_t)y; drop_[k].r = 1.f; }
+#define FISHX 64
+#define FISHY 92
+static void shore_sky(float dt)                                /* the clouds and the fish, as in Tessera's LANDSCAPE */
+{
+    const float want = (float)((T.loop ? T.a : T.at) / TU) * 0.004f - ld_at;
+    ld_cov += ((float)S.erase * 0.01f - ld_cov) * (dt * 2.2f > 1.f ? 1.f : dt * 2.2f); ld_drift += dt * 1.6f; if (ld_drift > 1500.f) ld_drift -= 1500.f;
+    if (went_ != T.went) { went_ = T.went; fish_ = -1.f; }
+    if (fish_ < 0 && want < 3.f && want > -3.f) { fish_ = 0.001f; shore_splash(FISHX, FISHY + 1); }
+    else if (fish_ > 0 && (fish_ += dt * 1.1f) >= 1.f) { fish_ = 0; shore_splash(FISHX + 20, FISHY + 1); }
+}
+static void shore_clouds(void)                                 /* bands of dashes: more, wider and lower as ERASE goes up */
+{
+    int i, j, x, n = rd(ld_cov * 9.f), cov = rd(ld_cov * 15.f);
+    if (!n && ld_cov > 0.02f) n = 1;
+    for (i = 0; i < n; i++) {
+        int w = 18 + cov + i * 7 % 9, cy = 14 + i * 11 % 23 + cov / 4, cx = (i * 59 + rd(ld_drift * (1.f + (float)(i % 3) * 0.25f))) % 160 - 20;
+        for (j = 0; j < 3; j++) { int rw = w * (2 + j) / 4, rx = cx - rw / 2; fill(rx, cy + j * 2 - 1, rw, 2, 0); for (x = rx + (j & 1); x < rx + rw; x += 2) px(x, cy + j * 2, 2); }
+    }
+}
+static void shore_fish(void)                                   /* out, over and back, nose first */
+{
+    int x, y, s; if (fish_ <= 0) return;
+    x = FISHX + rd(fish_ * 20.f); y = FISHY - rd(15.f * fsin(fish_ * 3.1415927f)); s = fish_ < 0.5f ? -1 : 1;
+    fill(x - 1, y - 1, 4, 3, 0); fill(x, y - 1, 2, 3, 1); px(x + 2, y + s, 1); px(x + 2, y, 1); px(x + 3, y + s, 1); px(x - 1, y, 1); px(x - 1, y - s, 1);
+    px(x - 2, y - s, 1); px(x - 3, y - s - 1, 1); px(x - 3, y - s, 1); px(x - 3, y - s + 1, 1);
 }
 static void land_disc(int cx, int cy, int r, int c)
 {
@@ -187,6 +217,7 @@ static void shore_view(void)
         s = s * 1103515245u + 12345u; x = 2 + (int)((s >> 8) % 116u); y = 12 + (int)((s >> 20) % 36u);
         if (i < stars + 3 && (x - mx) * (x - mx) + (y - my) * (y - my) > 81) px(x, y, i < stars && s >> 30 && ((s >> 23 ^ (uint32_t)(tt * 2.f)) & 7u) ? 1 : 2);
     }
+    shore_clouds();
     if (ui_day) {
         land_disc(mx, my, 4, 1); land_disc(mx, my, 3, 0);
         for (i = 0; i < 16; i++) { int r = 6 + (i & 1), a = (i >> 1) * 32; x = mx + r * land_sin(a + 64) / 127; y = my + r * land_sin(a) / 127; if (y > 10 && y < land_top(x)) px(x, y, 1); }
@@ -220,5 +251,6 @@ static void shore_view(void)
         }
         if (T.rec) { for (r = 0; r < 3; r++) px(bx + 16 + (r & 1), by + 8 + r * 2, 7); }
     }
+    shore_fish();
     land_walk = (ld_at - (float)(TAPE_S * 4)) * 3.f; land_last(at);
 }
