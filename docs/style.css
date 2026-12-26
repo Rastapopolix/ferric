@@ -67,6 +67,7 @@ footer .by { display: flex; flex-wrap: wrap; gap: 24px; } footer .by img { width
 :root.day img[src$="/screen-voice.png"] { content: url("img/screen-voice-day.png"); }
 :root.day img[src$="/screen-shore.png"] { content: url("img/screen-shore-day.png"); }
 :root.day img[src$="/screen-clock.png"] { content: url("img/screen-clock-day.png"); }
+:root.day img[src$="/screen-help.png"] { content: url("img/screen-help-day.png"); }
 :root.day img[src$="/screen-setup.png"] { content: url("img/screen-setup-day.png"); }
 :root.day img[src$="/screen-about.png"] { content: url("img/screen-about-day.png"); }
 :root.day img[src$="/mark.png"] { content: url("img/mark-day.png"); } :root.day img[src$="/brand.svg"] { content: url("img/brand-day.svg"); }

@@ -17,6 +17,10 @@ static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "mark.h"
 #include "about_qr.h"
 #include "shore.c"
+static uint8_t octu_, help_; static float octu_t;         /* OCT+ held: the card, 0 the page's; how long */
+static uint32_t hk_, hb_;                               /* the keys and buttons pressed while it was: letting them go is nothing either */
+#include "help.c"
+static int h_show(void) { return octu_ && (help_ || octu_t >= .4f); }
 
 /* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
 static const char *const INKN[NINK] = {"PINK", "YELLW", "WHITE", "BLUE", "TURQ", "HOT", "LILAC", "ORANG", "GREEN"};   /* the first is Ferric's own; HOT: hot pink */
@@ -87,13 +91,16 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_t = 0; about_n = 0;
+    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0;
 }
 static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
 void ui_key(int k, int down)
 {
     int i;
     boot_t = 0;
+    if (k < 0 || k > 26) return;
+    if (down && octu_) { help_ = (uint8_t)key_card(k); hk_ |= 1u << k; return; }
+    if (!down && hk_ >> k & 1u) { hk_ &= ~(1u << k); return; }
     for (i = 0; i < 11; i++) if (BK[i] == k) {
         held_[k] = (uint8_t)down;
         if (i == 3) { tape_cmd(C_BRAKE, down); return; }
@@ -102,7 +109,6 @@ void ui_key(int k, int down)
         tape_cmd(i == 0 ? C_REV : i == 1 ? C_HALF : C_DOUBLE, 0);
         return;
     }
-    if (k < 0 || k > 26) return;
     i = 53 + k + 12 * oct_;
     if (down) { held_[k] = (uint8_t)i; note_ = (uint8_t)i; noted = 1; shore_drop(i); if (keys_tape) tape_cmd(C_SEMI, lim_(53 + k - 60 + 12 * oct_, -24, 24)); else syn_key(i, 1); }
     else if (held_[k]) { syn_key(held_[k], 0); held_[k] = 0; }   /* (the note it struck, whatever the octave is now) */
@@ -110,6 +116,14 @@ void ui_key(int k, int down)
 void ui_btn(int b, int down)
 {
     boot_t = 0;
+    if (b < 0 || b >= B_COUNT) return;
+    if (b == B_OCTU && !save_on) {                             /* the octave when it is let go, unless it was held for help */
+        if (down) { octu_ = 1; help_ = 0; octu_t = 0; return; }
+        if (!octu_) return;
+        down = !h_show(); octu_ = 0;
+    }
+    if (down && octu_) { help_ = (uint8_t)(10 + b); hb_ |= 1u << b; return; }
+    if (!down && hb_ >> b & 1u) { hb_ &= ~(1u << b); return; }
     if (b == B_SAVE) { save_on = (uint8_t)down; return; }
     if (!down) return;
     if (save_on) switch (b) {
@@ -143,6 +157,7 @@ void ui_enc(int e, int d)
     int k = e - K_1;
     if (!d) return;
     boot_t = 0;
+    if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     d = lim_(d, -21, 21);
     if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_COUNT - 1); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
@@ -331,6 +346,7 @@ void ui_draw(void)
     if (said_ != T.said) { said_ = T.said; if (T.say < 7) say_(SAID[T.say]); }
     for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
     if (msg_t > 0) msg_t -= dt;
+    if (octu_ && octu_t < 9.f) octu_t += dt;
 #ifdef FE_TEST
     txn = 0;
 #endif
@@ -341,6 +357,7 @@ void ui_draw(void)
     if (ui_view) { site_view(); return; }
 #endif
     if (boot_t > 0) { boot_view(boot_t); boot_t += dt; if (boot_t >= BOOT_S) boot_t = 0; return; }
+    if (h_show()) { help_view(); return; }
     if (page == PG_ABOUT) about_t += dt; else about_t = 0;
     if (about_t > 99.f) about_t = 99.f;
     if (page == PG_ABOUT && about_n != 1) { if (about_n) about_qr(); else mark_view(); if (save_on) foot(page); return; }

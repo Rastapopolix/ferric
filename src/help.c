@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * OCT+ held: what this does. Alone, the page; with a knob turned, a button or a key pressed, that one, and it changes nothing
+ * meanwhile: nothing goes to the tape. Part of ui.c's unit. A card holds nine lines of nineteen letters (tests/ui_test.c reads
+ * them all); the words follow web/pages/manual.html. */
+typedef struct { const char *name, *says; } card_t;
+enum { H_LINES = 9, H_WIDE = 19 };
+#define NO_KNOB {"NO KNOB", "NOTHING ON THIS PAGE."}
+static const card_t HPG[PG_COUNT] = {
+    {"TAPE", "THE TAPE IN W/, PASSING THE HEAD IN THE MIDDLE. DOTTED: RECORDED ON SINCE YOU SWITCHED ON. THE LINE BELOW IS ALL THREE HOURS."},
+    {"PLACES", "UP TO EIGHT KEPT LOOPS. SELECT CHOOSES, SEL GOES THERE. SAVE + SEL KEEPS WHERE YOU ARE. THE KNOBS CHANGE WHAT IS KEPT, NOT THE TAPE."},
+    {"VOICE", "THE FM-1'S OWN VOICE, ON THE WHITE KEYS. PATCH THE FM-1'S OUTPUT INTO W/ TO RECORD IT."},
+    {"SHORE", "TO WATCH. THE COAST IS THE TAPE, A LANDMARK EACH KEPT PLACE. THE BOAT CROSSES ONCE A LOOP, ITS LANTERN LIT WHILE YOU RECORD."},
+    {"CLOCK", "THE TEMPO, AND WHETHER MOVES WAIT FOR THE BAR. PRESSED TWICE, A MOVE COMES AT ONCE. GLO AGAIN: SETUP."},
+    {"SETUP", "THE USB HOST FOR CROW, HOW A LOOP'S ENDS ARE SET, AND THE INK. GLO AGAIN: ABOUT."},
+    {"ABOUT", "KNOB 1 RIGHT: THE BUILD AND THE LOAD, THEN A CODE THAT OPENS THE MANUAL ON A PHONE."}};
+static const card_t HKN[PG_COUNT][4] = {
+    {{"SPEED", "THE TAPE'S SPEED IN SEMITONES, SO ITS PITCH TOO."}, {"ERASE", "WHAT RECORDING DOES TO THE SOUND THERE. 0 KEEPS IT AND ADDS. 100 REPLACES IT."}, {"IN", "HOW LOUD IT RECORDS."}, {"MONITOR", "HOW MUCH OF THE INPUT YOU HEAR THROUGH W/."}},
+    {{"START", "WHERE THE CHOSEN PLACE BEGINS. 10 MS A CLICK."}, {"LENGTH", "HOW LONG ITS LOOP IS. 10 MS A CLICK."}, {"SPEED", "THE SPEED IT COMES BACK WITH."}, {"DIRECTION", "THE WAY IT PLAYS WHEN YOU GO THERE."}},
+    {{"KEYS", "VOICE: THE KEYS PLAY IT. TAPE: THEY TURN THE TAPE'S SPEED, LIKE A SAMPLER, WITH C4 AS NORMAL."}, {"TONE", "DARK TO BRIGHT."}, {"ATTACK", "HOW SLOWLY A NOTE COMES IN."}, {"DECAY", "HOW LONG A NOTE RINGS."}},
+    {NO_KNOB, NO_KNOB, NO_KNOB, NO_KNOB},
+    {{"BPM", "THE TEMPO. A MIDI CLOCK COMING IN TAKES OVER."}, {"SNAP", "ON: MOVES WAIT FOR THE BAR. OFF: THEY COME AT ONCE."}, NO_KNOB, NO_KNOB},
+    {{"USB HOST", "THE USB PORT RUNS CROW. OFF AT EVERY POWER-ON."}, {"MARK", "LIVE: A LOOP'S ENDS ARE SET AS THE HEAD PASSES. PUT: AFTER, WHICH MAKES THE TAPE JUMP."}, {"EARLY", "FOR LIVE: HOW MANY MS AHEAD THE MARK IS SENT."}, {"INK", "THE SCREEN'S COLOUR."}},
+    {{"KNOB 1", "THE MARK, THE BUILD, THEN THE MANUAL'S CODE."}, NO_KNOB, NO_KNOB, NO_KNOB}};
+static const card_t HBT[B_COUNT] = {
+    {"FX", "UNDO, EIGHT STEPS, FOR SETTINGS AND PLACES. IT CAN'T BRING BACK SOUND THAT WAS RECORDED OVER."},
+    {"SEL", "GOES TO THE CHOSEN PLACE. WITH SAVE HELD: KEEPS WHERE YOU ARE IN IT."}, {"ENV", "THE VOICE."}, {"LFO", "WHAT THE WHITE KEYS DO: PLAY THE VOICE, OR TURN THE TAPE'S SPEED."},
+    {"EDIT", "THE PLACES."}, {"GLO", "CLOCK, THEN SETUP, THEN ABOUT. WITH SAVE HELD: DAY OR NIGHT."}, {"HOME", "THE TAPE."},
+    {"SAVE", "HELD: SELECT TURNS THE PAGES, SEL OR A PLACE'S KEY KEEPS, OCT- UNDOES, OCT+ CHANGES THE INK, GLO IS DAY. NOTHING IS KEPT AT POWER-OFF."},
+    {"ARP", "THE SHORE, TO WATCH."}, {"SEQ", "MARKS A LOOP: ITS START, THEN ITS END. A THIRD PRESS: LOOP OFF."}, {"PLAY", "ROLLS THE TAPE OR STOPS IT. STOPPING ENDS A RECORDING. THE FIRST PLAY STOPS CROW'S SCRIPT."},
+    {"REC", "RECORDS ON THE TAPE, FROM THE BAR. AGAIN: ENDS. UNDO CAN'T BRING BACK WHAT WAS THERE."},
+    {"OCT-", "THE WHITE KEYS AN OCTAVE DOWN. WITH SAVE HELD: UNDO."}, {"OCT+", "TAPPED, THE WHITE KEYS AN OCTAVE UP. HELD, THIS HELP. WITH SAVE HELD: THE NEXT INK."}};
+static const card_t HLF[3] = {{"SELECT", "CHOOSES A PLACE, 1 TO 8. SEL GOES TO IT. WITH SAVE HELD: TURNS THE PAGES."}, {"ALGORITHM", "HOW MUCH TAPE YOU SEE: THE LOOP, A MINUTE, TEN MINUTES, ALL THREE HOURS."},
+    {"PRESETS", "ALONG THE TAPE, A SECOND A CLICK. WITH A LOOP, A LOOP'S LENGTH. IT ENDS A RECORDING."}};
+static const card_t HKY[7] = {{"REVERSE", "THE TAPE RUNS THE OTHER WAY."}, {"HALF", "HALF THE LOOP'S LENGTH. THE SPEED STAYS."}, {"DOUBLE", "TWICE THE LOOP'S LENGTH. THE SPEED STAYS."},
+    {"STOP", "HELD: THE MOTOR SLOWS TO A STOP. LET GO AND IT STARTS."}, {"PLACES 1 TO 7", "GOES TO THAT PLACE. WITH SAVE HELD: KEEPS WHERE YOU ARE THERE."},
+    {"WHITE KEYS", "PLAY THE VOICE. LFO TURNS THEM TO THE TAPE'S SPEED."}, {"WHITE KEYS", "TURN THE TAPE'S SPEED. C4 IS NORMAL. LFO TURNS THEM BACK TO THE VOICE."}};
+/* a card by its number: 0 the page, 1-7 the knobs from SELECT, 10-23 the buttons, 30-36 the keys */
+static card_t card(int id)
+{
+    if (id >= 30) return HKY[id - 30];
+    if (id >= 10) return HBT[id - 10];
+    if (id > 3) return HKN[page][id - 4];
+    return id ? HLF[id - 1] : HPG[page];
+}
+static int key_card(int k)
+{
+    int i;
+    for (i = 0; i < 11; i++) if (BK[i] == k) return 30 + (i < 4 ? i : 4);
+    return 35 + (keys_tape != 0);
+}
+static int h_wrap(const char *s, char w[H_LINES][H_WIDE + 1])  /* whole words; the lines, or -1: too long */
+{
+    int n, l, cut, i;
+    for (n = 0; *s && n < H_LINES; n++) {
+        for (l = cut = 0; l < H_WIDE && s[l];) { l++; if (!s[l] || s[l] == ' ') cut = l; }
+        for (i = 0; i < cut; i++) w[n][i] = s[i];
+        w[n][cut] = 0; s += cut;
+        while (*s == ' ') s++;
+    }
+    return *s ? -1 : n;
+}
+static void help_view(void)
+{
+    static char w[H_LINES][H_WIDE + 1];
+    const card_t c = card(help_);
+    int i, n = h_wrap(c.says, w);
+    inv(c.name, 2, 1, 1); text("OCT+", 120 - tw("OCT+"), 1, 2); fill(0, 9, 120, 1, 1); fill(0, 109, 120, 1, 1);
+    for (i = 0; i < n; i++) text(w[i], 3, 14 + 10 * i, 1);
+    text(help_ ? "LET GO TO GO BACK" : "TOUCH A CONTROL", 3, 112, 2);
+}
