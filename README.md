@@ -1,6 +1,9 @@
 # Ferric, v0.1-dev
 
 The FM-1 as the remote, the map and the memory of a W/ in its Tape engine, over a monome crow. For the M-VAVE FM-1.
+
+Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instruments for the M-VAVE FM-1. Not sure which one? [Pick by what you want to do](https://rastapopolix.github.io/#pick).
+
 GPL-3.0-only. To go on Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments). W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps; none of their code is here.
 
