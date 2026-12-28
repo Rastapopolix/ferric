@@ -23,7 +23,7 @@ int main(int argc, char **argv)
     keep(10); press(B_SEQ); for (i = 0; i < 5; i++) ui_enc(K_PRESETS, 4), ms(900); keep(13); for (i = 0; i < 6; i++) ui_enc(K_PRESETS, 4), ms(900); keep(15); ui_enc(K_1, -5); for (i = 0; i < 4; i++) ui_enc(K_PRESETS, 4), ms(900); keep(17); ui_key(10, 1); ui_key(10, 0); ms(3500);
     ui_btn(B_OCTU, 1); ms(600); shot("screen-help"); ui_btn(B_OCTU, 0); press(B_EDIT); ms(300); shot("screen-places"); press(B_ENV); ui_key(11, 1); ms(300); shot("screen-voice"); ui_key(11, 0);
     press(B_ARP); ms(1500); for (i = 0; i < 4; i++) { ui_key(T_[i], 1); ms(150); ui_key(T_[i], 0); } shot("screen-shore");
-    press(B_GLO); ms(700); shot("screen-clock"); press(B_GLO); ms(300); shot("screen-setup"); press(B_GLO); ms(200); about_t = 5; shot("mark"); ui_enc(K_1, 1); tt = 0; shot("screen-about");
+    press(B_GLO); ms(700); shot("screen-clock"); press(B_GLO); ms(300); shot("screen-setup"); press(B_GLO); ms(200); about_n = 2; shot("mark"); about_n = 0; tt = 0; shot("screen-about");
     ui_view = UV_WIDE; tt = 2.3f; shot("wide"); ui_view = UV_HUB; shot("hub"); ui_view = UV_INSTALL; shot("install-0"); ui_prog = .45f; for (i = 0; i < 90; i++) ui_draw(); shot("install-1"); ui_fail = 1; shot("install-2"); ui_fail = 0; ui_prog = 1; for (i = 0; i < 90; i++) ui_draw(); shot("install-3");
     return 0;
 }

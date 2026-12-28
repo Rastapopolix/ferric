@@ -118,7 +118,6 @@
 #define about fe_about
 #define about_n fe_about_n
 #define about_qr fe_about_qr
-#define about_t fe_about_t
 #define act fe_act
 #define alive_t fe_alive_t
 #define along fe_along

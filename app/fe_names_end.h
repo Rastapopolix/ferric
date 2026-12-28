@@ -143,7 +143,6 @@
 #undef about
 #undef about_n
 #undef about_qr
-#undef about_t
 #undef act
 #undef alive_t
 #undef along
