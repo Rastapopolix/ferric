@@ -89,9 +89,35 @@ static const char *waits(void)                                 /* what waits for
 }
 
 static void head(void);
+static const char *kp_foot(void);
 #include "menu.c"
 
 /* ---- the panel ---- */
+/* ---- what is kept (keep.c): the places, the levels, the clock, the voice and the settings. SPD, REV and ERASE are not: a power-on always
+ * starts forwards at normal speed, and its first take can't replace what is on the tape (tape.c tape_boot) ---- */
+#define KP_LEN 256u
+#define KP_MAGIC 0x31524546u                                   /* "FER1" */
+#define KP_POOL FE_POOL
+static void kp_say(const char *s) { say_(s); }
+#include "keep.c"
+enum { KP_SET = 1, KP_PLACE };
+static void kp_i32(int32_t v) { int i; for (i = 0; i < 4; i++) kp_b((int)((uint32_t)v >> 8 * i & 255u)); }
+static void kp_out(void)
+{
+    uint32_t a; int i;
+    a = kp_part(KP_SET); kp_b(S.bpm); kp_b(S.snap); kp_b(S.in); kp_b(S.mon); kp_b(S.mark); kp_b(S.early); kp_b(Vo.tone); kp_b(Vo.atk); kp_b(Vo.dec); kp_b(ui_ink); kp_b(ui_day); kp_end(a);
+    a = kp_part(KP_PLACE); for (i = 0; i < NPLACE; i++) if (S.p[i].set) { kp_b(i); kp_i32(S.p[i].a); kp_i32(S.p[i].b); kp_b(S.p[i].semi + 24); kp_b(S.p[i].rev); } kp_end(a);
+}
+static int32_t kp_time(const uint8_t *d) { const uint32_t v = kp_r32(d); return v > (uint32_t)TAPE_END ? TAPE_END : (int32_t)v; }
+static void kp_in(int tag, const uint8_t *d, uint32_t n)
+{
+    if (tag == KP_SET && n >= 11u) {
+        S.bpm = (uint8_t)lim_(d[0], 30, 240); S.snap = d[1] & 1; S.in = (uint8_t)lim_(d[2], 0, 100); S.mon = (uint8_t)lim_(d[3], 0, 100); S.mark = d[4] ? MARK_PLACED : MARK_LIVE; S.early = (uint8_t)lim_(d[5], 0, 60);
+        Vo.tone = (uint8_t)lim_(d[6], 0, 100); Vo.atk = (uint8_t)lim_(d[7], 0, 100); Vo.dec = (uint8_t)lim_(d[8], 0, 100); ui_ink = (uint8_t)(d[9] % NINK); ui_day = d[10] & 1;
+    }
+    if (tag == KP_PLACE) for (; n >= 11u; n -= 11u, d += 11) {
+        place_t *p = &S.p[d[0] % NPLACE]; p->a = kp_time(d + 1); p->b = kp_time(d + 5); if (p->b < p->a) p->b = p->a; p->semi = (int8_t)(lim_(d[9], 0, 48) - 24); p->rev = d[10] & 1; p->set = 1; }
+}
 void ui_boot(void)
 {
     int i;
@@ -99,7 +125,8 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0;
+    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1;
+    (void)kp_open();
 }
 static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
 void ui_key(int k, int down)
@@ -108,6 +135,7 @@ void ui_key(int k, int down)
     boot_t = 0;
     if (k < 0 || k > 26) return;
     if (down && octu_) { help_ = (uint8_t)key_card(k); hk_ |= 1u << k; return; }
+    if (down) save_used = 1;
     if (!down && hk_ >> k & 1u) { hk_ &= ~(1u << k); return; }
     for (i = 0; i < 11; i++) if (BK[i] == k) {
         held_[k] = (uint8_t)down;
@@ -133,7 +161,12 @@ void ui_btn(int b, int down)
     }
     if (down && octu_) { help_ = (uint8_t)(10 + b); hb_ |= 1u << b; return; }
     if (!down && hb_ >> b & 1u) { hb_ &= ~(1u << b); return; }
-    if (b == B_SAVE) { save_on = (uint8_t)down; return; }
+    if (b == B_SAVE) {                                         /* tapped: kept */
+        save_on = (uint8_t)down;
+        if (down) { save_used = 0; save_t = 0; } else if (!save_used && save_t < .6f) kp_tap(T.rolling || T.rec);
+        return;
+    }
+    if (down && save_on) save_used = 1;
     if (b == B_HOME) {                                         /* let go, the tape; held, the settings, or out of them (ui_draw) */
         if (down) { home_on = 1; hold_t = 0; return; }
         if (!home_on) return;
@@ -173,7 +206,7 @@ void ui_enc(int e, int d)
     if (!d) return;
     boot_t = 0;
     if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
-    d = lim_(d, -21, 21);
+    d = lim_(d, -21, 21); save_used = 1;
     if (menu_) { menu_enc(e, d); return; }
     if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_CLOCK); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
@@ -351,6 +384,8 @@ void ui_draw(void)
     if (said_ != T.said) { said_ = T.said; if (T.say < 7) say_(SAID[T.say]); }
     for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
     if (msg_t > 0) msg_t -= dt;
+    if (save_on && save_t < 9.f) save_t += dt;
+    kp_frame(dt, T.rolling || T.rec);
     if (octu_ && octu_t < 9.f) octu_t += dt;
     if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; menu_ ^= 1; row_ = 0; }
 #ifdef FE_TEST

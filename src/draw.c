@@ -12,7 +12,7 @@ static int fb_w = 120, fb_h = 120;
 uint8_t fb[FE_FB] FE_POOL;
 static float tt;                                               /* seconds, a thirtieth a picture */
 static float knob_t[4];
-static uint8_t save_on;
+static uint8_t save_on, save_used; static float save_t;       /* SAVE held; something done with it; for how long */
 #ifdef FE_TEST                                                 /* every word drawn: the tests look for squeezed ones */
 static struct { int16_t x, y, w, h; char s[24]; } tx_[64]; static int txn;
 #define SEEN(s_, x_, y_, w_, h_) do { if (txn < 64) { int i_; tx_[txn].x = (int16_t)(x_); tx_[txn].y = (int16_t)(y_); tx_[txn].w = (int16_t)(w_); tx_[txn].h = (int16_t)(h_); for (i_ = 0; i_ < 23 && (s_)[i_]; i_++) tx_[txn].s[i_] = (s_)[i_]; tx_[txn++].s[i_] = 0; } } while (0)
