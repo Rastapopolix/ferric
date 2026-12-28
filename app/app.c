@@ -70,7 +70,7 @@ static void hexs(char *b, uint32_t v)
     for (i = 0; i < 8u; i++) b[i] = "0123456789ABCDEF"[(v >> (28u - 4u * i)) & 15u];
     b[8] = 0;
 }
-static void scr_wake_now(void) {}
+static void scr_wake_now(void);                         /* device.c */
 static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, uint32_t ms)
 {
     (void)stage; (void)page; (void)ms;
@@ -90,6 +90,10 @@ static void crash_where(char *b, uint32_t audio, uint32_t stage, uint32_t page, 
 /* what the app calls, by names of its own */
 enum { APP_BTNS = B_COUNT, APP_ENCS = K_COUNT, APP_STOP = C_STOP };
 #include "fe_names_end.h"
+#define DEV_LIGHTS fe_own_lights()
+#define DEV_DARK (fe_T.rec ? 0u : fe_own_dark())            /* (never while it records: the touch that ends it must not be lost) */
+#define DEV_POWER(l) fe_ui_power(l)
+#include "device.c"
 
 static int crow_wants(void) { return fe_wire_wants(); }
 static uint32_t crow_take(uint8_t *b, uint32_t max) { return fe_wire_take(b, max); }
@@ -107,8 +111,6 @@ static void app_loop_start(uint32_t ms) { (void)ms; }
 static void app_usb_host(void) { uh.want = fe_host_wants; fe_host_on = uh.on; uh.msg = 0; }
 static void app_usb_retried(uint32_t ms) { (void)ms; }
 static void app_usb_audio_switched(void) {}
-static void app_battery(int32_t b) { (void)b; }
-static void app_power(uint8_t a, uint8_t c, uint8_t e) { (void)a; (void)c; (void)e; }
 static void app_master(uint32_t k10) { fea_master = k10; pn.master = (uint16_t)k10; }
 static uint32_t app_uboot_buttons(void) { return 3u; }  /* OCT- and OCT+ held 5 s */
 static void app_uboot_countdown(uint32_t left) { (void)left; }
@@ -154,10 +156,12 @@ static volatile uint32_t fea_cpu;
 static void app_frame(uint32_t m)
 {
     static uint32_t shown, keys_were, btns_were;
-    uint32_t i, press = fm1_input_edges(0), down = fm1_input_note_edges(), keys = fm1_in.notes, btns = fm1_in.buttons, up;
+    uint32_t i, press, down, keys, btns, up;
     /* the matrix ids of the labels B_FX .. B_OCTU and K_SELECT .. K_4 (panel_link.c PN_BTN_DEF, PN_ENC_DEF) */
     static const uint8_t BTN[APP_BTNS] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};
     static const uint8_t ENC[APP_ENCS] = {0, 1, 6, 2, 3, 4, 5};
+    if (dev_frame()) return;                            /* the screen is dark, or waking */
+    press = fm1_input_edges(0); down = fm1_input_note_edges(); keys = fm1_in.notes; btns = fm1_in.buttons;
     /* a press is the edge the platform kept; a release, a key that was down and is not (a tap between two frames: both) */
     for (i = 0; i < 27u; i++) if (down >> i & 1u) fe_ui_key((int)i, 1);
     up = (keys_were | down) & ~keys; keys_were = keys;
@@ -166,15 +170,16 @@ static void app_frame(uint32_t m)
     for (i = 0; i < APP_BTNS; i++) if (i != 7u && press >> BTN[i] & 1u) fe_ui_btn((int)i, 1);
     up = (btns_were | press) & ~btns; btns_were = btns;
     for (i = 0; i < APP_BTNS; i++) if (up >> BTN[i] & 1u) fe_ui_btn((int)i, 0);
-    for (i = 0; i < APP_ENCS; i++) { int32_t d = fm1_enc_take(ENC[i]); if (d) fe_ui_enc((int)i, d); }
+    for (i = 0; i < APP_ENCS; i++) { int32_t d = fm1_enc_take(ENC[i]); if (d) { (void)fe_own_spin(dev_spin(i, d)); fe_ui_enc((int)i, d); } }
     if (m - shown < 33u) return;
     shown = m;
     fe_host_cpu = (uint8_t)(fea_cpu * 100u >> 8);
     fe_ui_draw();
-    fm1_led_dim_mask[0] = 15u;
+    dev_lights();
     for (i = 0; i < 27u; i++) fea_led(14u + i, fe_led_key[i]);
     for (i = 0; i < APP_BTNS; i++) fea_led(BTN[i], fe_led_btn[i]);
     fea_blit();
+    dev_shown();
 }
 
 /* ---- the audio interrupt ---- */
@@ -190,6 +195,7 @@ static void fea_midi_in(void)                           /* clock, Start, Continu
         if (st == 0xF8u) fe_tape_pulse_in(midi_in_ms[at]);
         else if (st == 0xFAu || st == 0xFBu) fe_tape_start_in(st == 0xFAu);
         else if (st == 0xFCu) fe_tape_stop_in();
+        if (st >= 0x80u && st < 0xFEu && st != 0xF8u) fe_mon_min = st | (midi_in_q[at] >> 16 & 0x7Fu) << 8 | (midi_in_q[at] >> 24 & 0x7Fu) << 16;
         RING_PUBLISH();
     }
 }

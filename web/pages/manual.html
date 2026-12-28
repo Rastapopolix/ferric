@@ -38,8 +38,8 @@
 <section id="settings"><h2>The settings</h2><p>Hold <b>HOME</b> for about half a second. Here is what you set once and leave alone. The tape rolls on, and PLAY, REC and SEQ still work it.</p><div class="tbl"><table>
 <tr><th>KNOB 1, SELECT, PRESETS</th><td>Choose a line.</td></tr>
 <tr><th>KNOB 2</th><td>Change it.</td></tr>
-<tr><th>OCT+</th><td>The next value, or into ABOUT.</td></tr>
-<tr><th>OCT-, or HOME held again</th><td>Back to the page you were on.</td></tr>
+<tr><th>OCT+</th><td>The next value, or into MONITOR or ABOUT.</td></tr>
+<tr><th>OCT-, or HOME held again</th><td>Back.</td></tr>
 <tr><th>HOME tapped</th><td>The tape.</td></tr></table></div>
 <div class="tbl"><table>
 <tr><th>COLOR</th><td>The screen's ink, one of ten.</td></tr>
@@ -47,6 +47,12 @@
 <tr><th>USB HOST</th><td>ON lets the USB port run crow. Below the list it says whether crow and W/ were found.</td></tr>
 <tr><th>LOOP MARK</th><td>LIVE sets a loop's ends as the head passes. PUT sets them after, which makes the tape jump.</td></tr>
 <tr><th>MARK EARLY</th><td>For LIVE: how many ms ahead the mark is sent, 0 to 60.</td></tr>
+<tr><th>KNOB ACCEL</th><td>A fast turn goes further, where a knob has far to go: BPM, a place's START and LEN, the levels. Never on ERASE or on winding. A slow turn is still a step a click.</td></tr>
+<tr><th>LIGHTS</th><td>How bright the keys and buttons are that aren't lit.</td></tr>
+<tr><th>SCREEN OFF</th><td>After 5, 15, 30 or 60 minutes untouched, or NEVER. The first touch only brings it back. The tape rolls on. While you record it never goes dark, so the press that ends a take always counts.</td></tr>
+<tr><th>IDLE</th><td>SHORE comes up after a minute untouched. The keys, PLAY, REC and SEQ act as usual. A knob or a page's button only takes it away.</td></tr>
+<tr><th>BATTERY</th><td>Bars of three, or USB when it isn't running on the battery.</td></tr>
+<tr><th>MONITOR</th><td>The last MIDI message in, whether W/ answers and is on tape, whether crow is there, and the last line to it and from it. Look here first when nothing moves.</td></tr>
 <tr><th>ABOUT</th><td>The maker's mark. KNOB 1 right: the build and the audio's load. Right again: a code that opens this manual on your phone.</td></tr></table></div>
 <p>Tap <b>SAVE</b> to keep them for the next power-on. USB HOST is always off then.</p></section>
 <section id="saving"><h2>Saving</h2><p>Tap <b>SAVE</b>, without touching anything else while it is down. The top line says SAVED, and it all comes back at the next power-on: your places, IN and MON, the clock, the voice and the settings.</p><ul><li><b>AFTER STOP:</b> the tape was rolling when you tapped. It is written 1.5 seconds after you stop, because writing cuts the sound for a moment. Don't switch off before it says SAVED.</li><li><b>OVERWRITE?</b> Another firmware kept something in the same place. Tap <b>SAVE</b> again within 15 seconds to write over it.</li><li><b>SAVE BROKEN</b> at power-on: a save was cut off or damaged, so it isn't used. The next one replaces it.</li></ul><p><b>What always starts afresh:</b> the tape runs forwards at normal speed, and ERASE is at 0, so the first thing you record can't replace what is there. Your places are times on the tape: if you wind, change or wipe it elsewhere, they point at whatever is there now.</p><p><b>One place, shared.</b> The FM-1 keeps one save, in a place that Reel (presets 5 to 7 and its settings), Tessera MIDI (one of the two copies of project 4), Achuma, Insular and Carpincho use too. Only the last one you saved in is there. Back the others up before you save here.</p></section>
@@ -63,7 +69,8 @@
 <figure><img class="pix" src="@UP@img/screen-shore.png" width="120" height="120" alt="The SHORE page"><figcaption><b>ARP: Shore</b>To watch. The coast is the tape, half a minute to a shore. A landmark stands where you kept a place. The boat crosses once a loop, with its lantern lit while you record. The moon is how far along the three hours you are. Clouds show ERASE: a clear sky at 0, overcast at 100, where recording replaces what is there. A fish leaps when the tape lands on a place you went to.</figcaption></figure>
 <figure><img class="pix" src="@UP@img/screen-help.png" width="120" height="120" alt="Help: OCT+ held on the tape page"><figcaption><b>OCT+ held: Help</b>What the page is, and what anything you touch does.</figcaption></figure>
 <figure><img class="pix" src="@UP@img/screen-clock.png" width="120" height="120" alt="The CLOCK page"><figcaption><b>GLO: Clock</b>BPM. SNAP: moves wait for the bar. MIDI clock in, over USB or TRS, takes over the tempo. A machine's Start rolls the tape, its Stop stops it. Neither ever starts a recording.</figcaption></figure>
-<figure><img class="pix" src="@UP@img/screen-setup.png" width="120" height="120" alt="The settings, a list, with USB HOST chosen"><figcaption><b>HOME held: Settings</b>What you set once. <a href="#settings">Each line is above.</a></figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-setup.png" width="120" height="120" alt="The settings, a list, the tape's time above it"><figcaption><b>HOME held: Settings</b>What you set once. <a href="#settings">Each line is above.</a></figcaption></figure>
+<figure><img class="pix" src="@UP@img/screen-monitor.png" width="120" height="120" alt="The monitor: MIDI in, W/ on tape, crow connected and the last lines"><figcaption><b>In the settings: Monitor</b>What comes in and goes out.</figcaption></figure>
 <figure><img class="pix" src="@UP@img/screen-about.png" width="120" height="120" alt="The ABOUT page: the name, the build and the load"><figcaption><b>In the settings: About</b>The maker's mark, the build, and a code for this manual.</figcaption></figure></div></section>
 <section><h2>What the screen says</h2><div class="tbl"><table>
 <tr><th>NO CROW ON USB</th><td>Turn USB HOST on in the settings, then look at the cable and the hub.</td></tr>

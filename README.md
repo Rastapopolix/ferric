@@ -22,7 +22,8 @@ firmware is booted and played on a PC by its tests. A tap of SAVE keeps the plac
 | `src/wire.c` | the lines to crow, their ration, crow's answers |
 | `src/ui.c`, `draw.c`, `shore.c`, `boot.c` | the panel, the screens, SHORE (the tape as Tessera's landscape), the power-on |
 | `src/keep.c` | what SAVE keeps, in one flash sector; the same file as Carpincho's |
-| `src/menu.c` | the settings, HOME held |
+| `src/menu.c`, `src/setup.c`, `src/own.h`, `src/wires.c` | the settings, HOME held: Ferric's own rows, and the list, MONITOR and the FM-1's own settings, which Carpincho and Insular have the same files for |
+| `app/device.c` | the knobs' speed, the lights, the screen off, the battery |
 | `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
 | `src/web.c`, `src/site.c` | the browser; the site's own pictures, never in the FM-1 |
@@ -54,7 +55,7 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 | Black keys 5-11 | places 1-7; SAVE held: keep. Place 8 has no key: SELECT and SEL |
 | White keys, OCT | the voice; LFO: they turn the tape's speed, C4 normal. Naturals only: the black keys are taken |
 | HOME, EDIT, ENV, ARP, GLO | TAPE, PLACES, VOICE, SHORE, CLOCK |
-| HOME held | the settings: color, day or night, USB host, how a loop is marked, about |
+| HOME held | the settings: color, day or night, USB host, how a loop is marked, knob acceleration, lights, screen off, idle, battery, monitor, about |
 | FX, or SAVE + OCT- | UNDO. SAVE + OCT+ the ink, SAVE + GLO day or night |
 
 ## Not known yet

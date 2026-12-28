@@ -18,8 +18,9 @@ static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "about_qr.h"
 #include "shore.c"
 static uint8_t octu_, help_; static float octu_t;         /* OCT+ held: the card, 0 the page's; how long */
-static uint8_t menu_, row_, home_on, about_back; static float hold_t;   /* the settings (menu.c), their row; HOME held; ABOUT was opened from them */
+static uint8_t menu_, row_, home_on, about_back, rest_; static float hold_t, alone_;   /* the settings (menu.c), their row; HOME held; ABOUT was opened from them */
 static uint32_t hk_, hb_;                               /* the keys and buttons pressed while it was: letting them go is nothing either */
+#include "own.h"
 static void row_set(int d);
 #include "help.c"
 static int h_show(void) { return octu_ && (help_ || octu_t >= .4f); }
@@ -100,12 +101,13 @@ static const char *kp_foot(void);
 #define KP_POOL FE_POOL
 static void kp_say(const char *s) { say_(s); }
 #include "keep.c"
-enum { KP_SET = 1, KP_PLACE };
+enum { KP_SET = 1, KP_PLACE, KP_OWN };
 static void kp_i32(int32_t v) { int i; for (i = 0; i < 4; i++) kp_b((int)((uint32_t)v >> 8 * i & 255u)); }
 static void kp_out(void)
 {
     uint32_t a; int i;
     a = kp_part(KP_SET); kp_b(S.bpm); kp_b(S.snap); kp_b(S.in); kp_b(S.mon); kp_b(S.mark); kp_b(S.early); kp_b(Vo.tone); kp_b(Vo.atk); kp_b(Vo.dec); kp_b(ui_ink); kp_b(ui_day); kp_end(a);
+    { uint8_t b[OWN_N]; own_out(b); a = kp_part(KP_OWN); for (i = 0; i < (int)OWN_N; i++) kp_b(b[i]); kp_end(a); }
     a = kp_part(KP_PLACE); for (i = 0; i < NPLACE; i++) if (S.p[i].set) { kp_b(i); kp_i32(S.p[i].a); kp_i32(S.p[i].b); kp_b(S.p[i].semi + 24); kp_b(S.p[i].rev); } kp_end(a);
 }
 static int32_t kp_time(const uint8_t *d) { const uint32_t v = kp_r32(d); return v > (uint32_t)TAPE_END ? TAPE_END : (int32_t)v; }
@@ -115,6 +117,7 @@ static void kp_in(int tag, const uint8_t *d, uint32_t n)
         S.bpm = (uint8_t)lim_(d[0], 30, 240); S.snap = d[1] & 1; S.in = (uint8_t)lim_(d[2], 0, 100); S.mon = (uint8_t)lim_(d[3], 0, 100); S.mark = d[4] ? MARK_PLACED : MARK_LIVE; S.early = (uint8_t)lim_(d[5], 0, 60);
         Vo.tone = (uint8_t)lim_(d[6], 0, 100); Vo.atk = (uint8_t)lim_(d[7], 0, 100); Vo.dec = (uint8_t)lim_(d[8], 0, 100); ui_ink = (uint8_t)(d[9] % NINK); ui_day = d[10] & 1;
     }
+    if (tag == KP_OWN) own_in(d, n);
     if (tag == KP_PLACE) for (; n >= 11u; n -= 11u, d += 11) {
         place_t *p = &S.p[d[0] % NPLACE]; p->a = kp_time(d + 1); p->b = kp_time(d + 5); if (p->b < p->a) p->b = p->a; p->semi = (int8_t)(lim_(d[9], 0, 48) - 24); p->rev = d[10] & 1; p->set = 1; }
 }
@@ -125,15 +128,18 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1;
+    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1; own_boot(); alone_ = 0; rest_ = 0;
     (void)kp_open();
 }
+void ui_power(int l) { if (!l && ui_batt > 0) say_("BATTERY LOW"); ui_batt = (int8_t)l; }   /* the host's: bars 0-3, 4 on USB, -1 not known */
+static int rested(void) { const int r = rest_; alone_ = 0; if (!r) return 0; rest_ = 0; page = (uint8_t)(r - 1); return 1; }   /* IDLE had brought SHORE up: a knob or a page's button only takes it away. The tape's own work as ever */
 static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
 void ui_key(int k, int down)
 {
     int i;
     boot_t = 0;
     if (k < 0 || k > 26) return;
+    if (down) (void)rested();
     if (down && octu_) { help_ = (uint8_t)key_card(k); hk_ |= 1u << k; return; }
     if (down) save_used = 1;
     if (!down && hk_ >> k & 1u) { hk_ &= ~(1u << k); return; }
@@ -153,6 +159,7 @@ void ui_btn(int b, int down)
 {
     boot_t = 0;
     if (b < 0 || b >= B_COUNT) return;
+    if (down && rested() && b != B_PLAY && b != B_REC && b != B_SEQ && b != B_SEL && b != B_SAVE) return;
     if (b == B_OCTU && !save_on) {                             /* the octave when it is let go, unless it was held for help */
         if (down) { octu_ = 1; help_ = 0; octu_t = 0; return; }
         if (!octu_) return;
@@ -173,7 +180,7 @@ void ui_btn(int b, int down)
         home_on = 0; menu_ = 0; page = PG_TAPE; return;
     }
     if (!down) return;
-    if (!save_on && b == B_OCTD && (menu_ || (page == PG_ABOUT && about_back))) { if (menu_) menu_ = 0; else { page = PG_TAPE; menu_ = 1; } about_back = 0; return; }
+    if (!save_on && b == B_OCTD && (menu_ || (page == PG_ABOUT && about_back))) { if (menu_) su_back(); else { page = PG_TAPE; menu_ = 1; } about_back = 0; return; }
     if (b == B_EDIT || b == B_ENV || b == B_ARP || (b == B_GLO && !save_on)) menu_ = 0;   /* (a page's button goes to its page; the tape's work as ever) */
     if (save_on) switch (b) {
         case B_OCTD: tape_cmd(C_UNDO, 0); say_("UNDO"); return;
@@ -198,13 +205,14 @@ void ui_btn(int b, int down)
     default: break;
     }
 }
-static int step_(int v, int d) { return lim_(v + 2 * d, 0, 100); }
+static int step_(int v, int d) { return lim_(v + 2 * d * ui_spin, 0, 100); }   /* (a fast turn goes further) */
 void ui_enc(int e, int d)
 {
     static const char *const ZN[NZOOM] = {"CLOSE", "A MINUTE", "TEN MINUTES", "THE TAPE"};
     int k = e - K_1;
     if (!d) return;
     boot_t = 0;
+    if (rested()) return;
     if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     d = lim_(d, -21, 21); save_used = 1;
     if (menu_) { menu_enc(e, d); return; }
@@ -216,18 +224,18 @@ void ui_enc(int e, int d)
     knob_t[k] = 0.9f;
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
-    case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, step_(S.erase, d)); break;
+    case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, lim_(S.erase + 2 * d, 0, 100));   /* (never faster than your hand: it decides what is lost) */ break;
     case PG_TAPE * 4 + 2: tape_cmd(C_IN, step_(S.in, d)); break;
     case PG_TAPE * 4 + 3: tape_cmd(C_MON, step_(S.mon, d)); break;
-    case PG_PLACES * 4: tape_cmd(C_PA, TO(sel, d)); break;
-    case PG_PLACES * 4 + 1: tape_cmd(C_PB, TO(sel, d)); break;
+    case PG_PLACES * 4: tape_cmd(C_PA, TO(sel, lim_(d * ui_spin, -100, 100))); break;
+    case PG_PLACES * 4 + 1: tape_cmd(C_PB, TO(sel, lim_(d * ui_spin, -100, 100))); break;
     case PG_PLACES * 4 + 2: tape_cmd(C_PS, TO(sel, d)); break;
     case PG_PLACES * 4 + 3: tape_cmd(C_PR, TO(sel, d)); break;
     case PG_VOICE * 4: keys_tape = d > 0; break;
     case PG_VOICE * 4 + 1: Vo.tone = (uint8_t)step_(Vo.tone, d); break;
     case PG_VOICE * 4 + 2: Vo.atk = (uint8_t)step_(Vo.atk, d); break;
     case PG_VOICE * 4 + 3: Vo.dec = (uint8_t)step_(Vo.dec, d); break;
-    case PG_CLOCK * 4: tape_cmd(C_BPM, S.bpm + d); break;
+    case PG_CLOCK * 4: tape_cmd(C_BPM, S.bpm + d * ui_spin); break;
     case PG_CLOCK * 4 + 1: tape_cmd(C_SNAP, d > 0); break;
     default: knob_t[k] = 0; break;
     }
@@ -243,7 +251,7 @@ static void head(void)                                         /* what it is doi
     else if (T.rec) inv("REC", 1, 1, 7);
     else if (T.marking) text("LOOP FROM", 1, 1, 1);
     else if (T.link == LINK_ASKING) text("ASKING W/", 1, 1, 1);
-    else text(menu_ ? "SETTINGS" : "FERRIC", 1, 1, 1);
+    else text(menu_ == 3 ? "MONITOR" : menu_ ? "SETTINGS" : "FERRIC", 1, 1, 1);
     if (T.rolling) for (k = 0; k < 4; k++) { const int back = T.rolling && tape_rate() < 0; fill(x - 7 + (back ? 3 - k : k), 1 + k, 1, 7 - 2 * k, 1); }
     text(t, x, 1, T.link == LINK_TAPE ? 1 : 2);
     fill(0, 9, 120, 1, 1);
@@ -387,7 +395,9 @@ void ui_draw(void)
     if (save_on && save_t < 9.f) save_t += dt;
     kp_frame(dt, T.rolling || T.rec);
     if (octu_ && octu_t < 9.f) octu_t += dt;
-    if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; menu_ ^= 1; row_ = 0; }
+    if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; su_hold(); }
+    alone_ = menu_ || save_on || home_on || octu_ || boot_t > 0 ? 0 : alone_ + dt;
+    if (Own.idle && alone_ > 60.f && !rest_ && page != PG_SHORE) { rest_ = (uint8_t)(page + 1); page = PG_SHORE; }
 #ifdef FE_TEST
     txn = 0;
 #endif

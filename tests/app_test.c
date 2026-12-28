@@ -66,6 +66,9 @@ int main(void)
     btn(ID[REC_]); run(300); ok("REC from a stop", W.rec); app_quiet(); audio(60); ok("an update begins: W/ stops recording at once", !W.rec && !W.play);
     btn(ID[REC_]); run(300); ok("recording again", W.rec); uh_crow = 0; run(400); ok("the cable out: Ferric knows", !fe_T.rec && !fe_T.rolling); run(2200); ok("  and crow ended it by itself", !W.rec);
     ok("no line crow wouldn't know, none too many", !W.unknown && !W.cleared && W.ii_most <= 14 && has("fw=metro.init"));
+    { unsigned k, c0; static const uint8_t D[11] = {1, 2, 1, 0, 0, 0, 0, 48, 0, 0xB5, 10}; uh_crow = 1; run(2500); btn(ID[PLAY_]); run(1500); btn(ID[REC_]); run(3200); ok("recording, for the dark", fe_T.rec); fe_own_in(D, 11); for (k = 0; k < 400; k++) { audio(40); app_frame(fm1_ms += 1000); } ok("SCREEN OFF: never while it records", dev_st == DEV_ON && fe_T.rec); btn(ID[REC_]); run(3200); ok("  one press ends it", !fe_T.rec);
+      for (k = 0; k < 310; k++) app_frame(fm1_ms += 1000); c0 = blits; run(1000); ok("  after it, dark in five minutes, and the tape rolls on", dev_st == DEV_OFF && blits == c0 && fe_T.rolling); hold(ID[REC_]); run(600); let(ID[REC_]); run(200); ok("  a touch only wakes it: no REC", dev_st == DEV_ON && !fe_T.rec && !fe_T.wait);
+      usb.config = 0; dev_batt = 600; run(1200); k = fe_ui_batt == 3; dev_batt = 500; run(1200); ok("BATTERY: three bars, then low", k && fe_ui_batt == 0); fe_own_boot(); btn(ID[PLAY_]); run(2400); }
     app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
     i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
     app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
