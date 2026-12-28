@@ -220,7 +220,7 @@ void ui_enc(int e, int d)
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
     if (e == K_PRESETS) { tape_cmd(C_ALONG, d); return; }
     if (k < 0 || k > 3) return;
-    if (page == PG_ABOUT) { if (!k) about_n = (uint8_t)lim_(about_n + (d > 0 ? 1 : -1), 0, 2); return; }   /* right: the manual, then the mark; left: back */
+    if (page == PG_ABOUT) { if (!k) about_n = about_to(about_n, d); else if (k == 1 && about_n == 3) host_turn(d > 0 ? 1 : -1); return; }   /* right: the manual, then the mark; left: back */
     knob_t[k] = 0.9f;
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
@@ -344,7 +344,7 @@ static void about(void)
     big("FERRIC", 60 - tw("FERRIC"), 14, 1, 2); mid(FE_BUILD, 34, 1);
     d = n_(b + 5, host_cpu, 1); *d++ = '%'; *d = 0; mid(b, 45, 2); dash(56);
     for (i = 0; i < 4; i++) mid(BY[i], 61 + i * 10, i ? 2 : 1);
-    mid((int)(tt * .3f) & 1 ? "GPL-3.0" : "KNOB 1 > MANUAL", 101, 2);
+    mid((int)(tt * .3f) & 1 ? "GPL-3.0" : host_on ? "KNOB 1 > USB HOST" : "KNOB 1 > MANUAL", 101, 2);
 }
 static void about_qr(void)                                     /* the manual, for a phone: dark on light, day and night */
 {
@@ -394,6 +394,9 @@ void ui_draw(void)
     if (msg_t > 0) msg_t -= dt;
     if (save_on && save_t < 9.f) save_t += dt;
     kp_frame(dt, T.rolling || T.rec);
+    if (host_on) hw_.crow = crow_here != 0;
+    { const char *q = host_news(host_on); if (q) say_(q); }                /* the USB port, as a host: what came or went */
+    if (about_n == 3 && !host_on) about_n = 0;
     if (octu_ && octu_t < 9.f) octu_t += dt;
     if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; su_hold(); }
     alone_ = menu_ || save_on || home_on || octu_ || boot_t > 0 ? 0 : alone_ + dt;
@@ -410,7 +413,7 @@ void ui_draw(void)
     if (boot_t > 0) { boot_view(boot_t); boot_t += dt; if (boot_t >= BOOT_S) boot_t = 0; return; }
     if (h_show()) { help_view(); return; }
     if (menu_) { menu_view(); return; }
-    if (page == PG_ABOUT && about_n) { if (about_n == 1) about_qr(); else mark_view(); return; }
+    if (page == PG_ABOUT && about_n) { if (about_n == 3) usb_view(); else if (about_n == 1) about_qr(); else mark_view(); return; }
     dials();
     switch (page) {
     case PG_TAPE: if (T.link == LINK_TAPE) map_view(); else first_words(); break;
