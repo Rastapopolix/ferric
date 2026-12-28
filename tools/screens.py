@@ -8,6 +8,7 @@ from PIL import Image
 R = pathlib.Path(__file__).resolve().parents[1]; B = R / "build/site-shots"; B.mkdir(parents=True, exist_ok=True); D = R / "docs/img"; D.mkdir(parents=True, exist_ok=True)
 C = r"""
 #include "../src/ui.c"
+#include "../tests/flash.h"
 #include "wtape.h"
 #include <stdio.h>
 static int day;

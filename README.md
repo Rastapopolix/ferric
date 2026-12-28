@@ -8,7 +8,7 @@ GPL-3.0-only. To go on Tessera's platform (Theo Dainis), itself from Melodee (ke
 Instruments). W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps; none of their code is here.
 
 **Status: v0.1-dev, a test build. It has never run on an FM-1, and has only met a stand-in tape, never a crow or a W/.** The whole
-firmware is booted and played on a PC by its tests. Nothing is saved: places are gone at power-off.
+firmware is booted and played on a PC by its tests. A tap of SAVE keeps the places and the settings.
 
     ./test.sh             the tests; python3 tools/sheet.py then lays out every screen in build/sheet.png
     ./build.sh            the FM-1 package (JieLi's toolchain and SDK, or let GitHub build it: Actions, the run's artifact)
@@ -21,6 +21,7 @@ firmware is booted and played on a PC by its tests. Nothing is saved: places are
 | `src/tape.c` | where the head is, loops, places, SNAP, UNDO, the clock |
 | `src/wire.c` | the lines to crow, their ration, crow's answers |
 | `src/ui.c`, `draw.c`, `shore.c`, `boot.c` | the panel, the screens, SHORE (the tape as Tessera's landscape), the power-on |
+| `src/keep.c` | what SAVE keeps, in one flash sector; the same file as Carpincho's |
 | `src/menu.c` | the settings, HOME held |
 | `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
@@ -61,7 +62,8 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 - Whether `loop_scale` counts from the loop's first length or its last. Ferric asks W/ for the loop after, so it is right either way.
 - STOP pressed on W/'s own panel isn't noticed: the place stays right, PLAY's light would not.
 
-Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`. No SysEx mark, no flash sector.
+Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`. No SysEx mark. Flash sector `0xF9000` (`FER1`), shared with Reel, Tessera MIDI, Achuma, Insular and
+Carpincho: each overwrites the others'. Ferric asks before it writes over what isn't its own.
 
 ## To put it on an FM-1
 It goes on with any installer that takes a file for the FM-1, such as Tessera's, and Tessera or any other firmware goes back the same way.

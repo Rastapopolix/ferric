@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the
- * next value or in, OCT- back. PLAY, REC, SEQ and the keys work the tape meanwhile. Part of ui.c's unit. To add a row: an M_, its line in ROW,
+ * next value or in, OCT- back, SAVE tapped keeps them, with the places. PLAY, REC, SEQ and the keys work the tape meanwhile. Part of ui.c's unit. To add a row: an M_, its line in ROW,
  * row_value, row_set. */
 enum { M_COLOR, M_DAY, M_HOST, M_MARK, M_EARLY, M_ABOUT, ROWS };
 static const struct { const char *name, *a, *b; } ROW[ROWS] = {
@@ -47,5 +47,5 @@ static void menu_view(void)
     if (row_ == M_HOST) { text(crow_here ? "CROW IS HERE" : host_on ? "CROW: NOT FOUND" : "OFF AT POWER-ON", 2, 85, 1); text(T.link == LINK_TAPE ? "W/ IS ON TAPE" : T.link == LINK_NONE ? "W/: NO ANSWER" : T.link == LINK_ASKING ? "W/: ASKING" : "W/: NOT ASKED YET", 2, 96, 1); }
     else if (row_ == M_MARK) { text(live ? "ENDS ARE SET AS THE" : "ENDS ARE PUT THERE", 2, 85, 1); text(live ? "HEAD PASSES" : "AFTER: IT JUMPS", 2, 96, 1); }
     else { text(ROW[row_].a, 2, 85, 1); text(ROW[row_].b, 2, 96, 1); }
-    fill(0, 109, 120, 1, 1); text("NOT SAVED YET", 2, 112, 2);
+    fill(0, 109, 120, 1, 1); text(kp_foot(), 2, 112, 2);
 }

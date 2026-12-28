@@ -3,6 +3,7 @@
  * (build/shots, for tools/sheet.py): test.sh */
 #define FE_TEST
 #include "../src/ui.c"
+#include "flash.h"
 #include "wtape.h"
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +18,7 @@ static void check(void)
         for (j = 0; j < i; j++) if (tx_[i].x < tx_[j].x + tx_[j].w + 3 && tx_[j].x < tx_[i].x + tx_[i].w + 3 && tx_[i].y <= tx_[j].y + tx_[j].h && tx_[j].y <= tx_[i].y + tx_[i].h) { if (clash++ < 8) printf("     touching: %s and %s, page %d\n", tx_[j].s, tx_[i].s, page); }
     }
 }
+static void kept_test(void);
 static void press(int b) { ui_btn(b, 1); ms(2); ui_btn(b, 0); ms(2); }
 static void with_save(int b) { ui_btn(B_SAVE, 1); press(b); ui_btn(B_SAVE, 0); }
 static void shot(const char *n) { char p[80]; FILE *f; int i; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); if (!f) return; fprintf(f, "P6 120 120 255\n"); for (i = 0; i < 14400; i++) { uint32_t c = ui_rgb(fb[i]); fputc((int)(c >> 16), f); fputc((int)(c >> 8 & 255), f); fputc((int)(c & 255), f); } fclose(f); }
@@ -92,5 +94,24 @@ int main(void)
       press(B_OCTU); ok("  tapped: the keys an octave up", oct_ == 1); press(B_OCTD); with_save(B_OCTU); ok("  SAVE and OCT+: the ink, not the octave", ui_ink == 1 && !oct_); press(B_GLO); quiet(); shot("glo-1"); press(B_PLAY); ms(2500); }
     /* anything pressed, any order */
     { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { if (i % 211 == 0) HELD(); if (i % 50 == 0) ui_draw(); s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
+    kept_test();
     puts(bad ? "FAILED" : "all passed"); return bad;
+}
+/* SAVE tapped: kept over a power-on; what is damaged, or another firmware's, is never read */
+static void kept_test(void)
+{
+    int i, j, k, fine; set_t was; static unsigned char good[4096]; memset(fl_, 255, sizeof fl_); fl_n = 0; boot();
+    S.bpm = 133; S.snap = 0; S.in = 40; S.mon = 70; S.mark = MARK_PLACED; S.early = 22; Vo.tone = 11; Vo.atk = 22; Vo.dec = 33; ui_ink = 4; ui_day = 1; S.semi = -5; S.rev = 1; S.erase = 100;
+    for (i = 0; i < NPLACE; i += 2) { S.p[i].set = 1; S.p[i].a = i * 1500 * SEC + 7; S.p[i].b = S.p[i].a + (i & 2 ? 0 : 9 * SEC); S.p[i].semi = (int8_t)(i * 6 - 24); S.p[i].rev = (uint8_t)(i >> 1 & 1); }
+    was = S; with_save(B_OCTD); ms(400); ok("SAVE with a button: that, and nothing kept", !fl_n); S = was; ui_btn(B_SAVE, 1); ms(900); ui_btn(B_SAVE, 0); ms(300); ok("  held and let go: nothing kept", !fl_n);
+    press(B_SAVE); ms(100); ok("SAVE tapped: kept", fl_n == 1 && !memcmp(fl_, "FER1", 4)); tape_boot(44100); Vo.tone = Vo.atk = Vo.dec = 50; ui_ink = ui_day = 0; ui_boot();
+    fine = S.bpm == 133 && !S.snap && S.in == 40 && S.mon == 70 && S.mark == MARK_PLACED && S.early == 22 && Vo.tone == 11 && Vo.atk == 22 && Vo.dec == 33 && ui_ink == 4 && ui_day == 1 && !memcmp(S.p, was.p, sizeof S.p); ok("  power-on: the places and settings are back", fine);
+    ok("  but it starts forwards, at normal speed, and ERASE at 0", !S.semi && !S.rev && !S.erase);
+    boot(); press(B_PLAY); ms(1500); press(B_SAVE); ms(3000); ok("while the tape rolls: it waits", T.rolling && fl_n == 1); tape_cmd(C_STOP, 0); ms(800); ok("  not at once after a stop", fl_n == 1); ms(1500); ok("  then written", fl_n == 2);
+    memcpy(good, fl_, sizeof good); for (i = k = 0; i < 256 * 8; i++) { memcpy(fl_, good, sizeof good); fl_[i >> 3] ^= (unsigned char)(1 << (i & 7)); tape_boot(44100); k += kp_open(); } ok("any damaged bit: not read", !k);
+    memset(fl_, 0, sizeof fl_); memcpy(fl_, "CAR1", 4); fl_[9] = 9; boot(); fl_n = 0; press(B_SAVE); ms(300); fine = !fl_n && !strcmp(msg, "OVERWRITE?"); press(B_SAVE); ms(300); ok("another firmware's save: only over it at a second tap", fine && fl_n == 1);
+    /* whole images of noise: every value is held to its range, and every page still fits */
+    { unsigned s = 9; int wrong = 0; for (k = 0; k < 3000; k++) { boot(); for (i = 0; i < 256; i++) { s = s * 1103515245u + 12345u; fl_[i] = (unsigned char)(s >> 16); } memcpy(fl_, "FER1", 4); fl_[12] = 1; fl_[14] = 11; fl_[15] = 0; fl_[27] = 2; fl_[29] = 88; fl_[30] = 0; memcpy(kp_im, fl_, 256); { const uint32_t c = kp_crc(); for (i = 0; i < 4; i++) fl_[4 + i] = (unsigned char)(c >> 8 * i); }
+        tape_boot(44100); if (!kp_open()) wrong++; for (j = 0; j < NPLACE; j++) wrong += S.p[j].a < 0 || S.p[j].a > TAPE_END || S.p[j].b < S.p[j].a || S.p[j].b > TAPE_END || S.p[j].semi < -24 || S.p[j].semi > 24; wrong += S.bpm < 30 || S.bpm > 240 || S.early > 60 || S.in > 100 || ui_ink >= NINK; if (k % 20 == 0) { page = PG_PLACES; sel = (uint8_t)(k / 20 % NPLACE); check(); } } ok("3000 images of noise: every value in its range", !wrong && !clash); }
+    fl_no = 1; boot(); press(B_SAVE); ok("no flash: it says so", !strcmp(msg, "NO FLASH")); fl_no = 0; memset(fl_, 255, sizeof fl_); boot(); fl_bad = 1; press(B_SAVE); ms(200); ok("a chip that takes nothing: NOT SAVED", !strcmp(msg, "NOT SAVED")); fl_bad = 0; memset(fl_, 255, sizeof fl_);
 }
