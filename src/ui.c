@@ -7,7 +7,7 @@
 #endif
 uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui_ink;
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
-enum { NINK = 9 };
+enum { NINK = 10 };
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
 static float msg_t, boot_t, about_t; static uint8_t about_n;   /* ABOUT: 0 the mark, 1 the words, 2 the manual's code */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -18,12 +18,17 @@ static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "about_qr.h"
 #include "shore.c"
 static uint8_t octu_, help_; static float octu_t;         /* OCT+ held: the card, 0 the page's; how long */
+static uint8_t menu_, row_, home_on, about_back; static float hold_t;   /* the settings (menu.c), their row; HOME held; ABOUT was opened from them */
 static uint32_t hk_, hb_;                               /* the keys and buttons pressed while it was: letting them go is nothing either */
+static void row_set(int d);
 #include "help.c"
 static int h_show(void) { return octu_ && (help_ || octu_t >= .4f); }
 
 /* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
-static const char *const INKN[NINK] = {"PINK", "YELLW", "WHITE", "BLUE", "TURQ", "HOT", "LILAC", "ORANG", "GREEN"};   /* the first is Ferric's own; HOT: hot pink */
+static const char *const INKN[NINK] = {"PINK", "YELLOW", "WHITE", "BLUE", "TURQUOISE", "HOT PINK", "LILAC", "ORANGE", "GREEN", "RED"};   /* the first is Ferric's own */
+static const uint8_t INK_AS[NINK] = {0, 1, 2, 3, 4, 0, 6, 1, 8, 0};   /* on paper some are the same: the one that stands for it */
+static const char *ink_name(void) { const int i = ui_day ? INK_AS[ui_ink % NINK] : ui_ink % NINK; return ui_day && i == 2 ? "CHARCOAL" : INKN[i]; }
+static void ink_step(int d) { int i = ui_day ? INK_AS[ui_ink % NINK] : ui_ink % NINK; do i = (i + NINK + d) % NINK; while (ui_day && INK_AS[i] != i); ui_ink = (uint8_t)i; }
 static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 {
     uint32_t o = 0; int k;
@@ -32,8 +37,8 @@ static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 }
 uint32_t ui_rgb(int i)
 {
-    static const uint32_t C[2][NINK] = {{0xFFB0D8, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x60FF80},
-                                        {0x8C102E, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08, 0x105422}};
+    static const uint32_t C[2][NINK] = {{0xFFB0D8, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x60FF80, 0xFF7064},
+                                        {0x8C102E, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08, 0x105422, 0x8C102E}};
     const uint32_t c = C[ui_day & 1][ui_ink % NINK], g = ui_day ? 0xECE8DCu : 0u;
     i &= 7;
     return !i ? g : i == 2 ? shade(c, g, ui_day ? 70 : 84) : i == 3 ? shade(c, g, ui_day ? 35 : 42) : c;
@@ -83,6 +88,9 @@ static const char *waits(void)                                 /* what waits for
     }
 }
 
+static void head(void);
+#include "menu.c"
+
 /* ---- the panel ---- */
 void ui_boot(void)
 {
@@ -91,7 +99,7 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0;
+    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0;
 }
 static void go_(int k) { sel = (uint8_t)k; if (save_on) { tape_cmd(C_KEEP, k); if (T.link == LINK_TAPE) say_("KEPT"); } else tape_cmd(C_GO, k); }
 void ui_key(int k, int down)
@@ -121,24 +129,31 @@ void ui_btn(int b, int down)
         if (down) { octu_ = 1; help_ = 0; octu_t = 0; return; }
         if (!octu_) return;
         down = !h_show(); octu_ = 0;
+        if (menu_) { if (down) row_set(0); return; }
     }
     if (down && octu_) { help_ = (uint8_t)(10 + b); hb_ |= 1u << b; return; }
     if (!down && hb_ >> b & 1u) { hb_ &= ~(1u << b); return; }
     if (b == B_SAVE) { save_on = (uint8_t)down; return; }
+    if (b == B_HOME) {                                         /* let go, the tape; held, the settings, or out of them (ui_draw) */
+        if (down) { home_on = 1; hold_t = 0; return; }
+        if (!home_on) return;
+        home_on = 0; menu_ = 0; page = PG_TAPE; return;
+    }
     if (!down) return;
+    if (!save_on && b == B_OCTD && (menu_ || (page == PG_ABOUT && about_back))) { if (menu_) menu_ = 0; else { page = PG_TAPE; menu_ = 1; } about_back = 0; return; }
+    if (b == B_EDIT || b == B_ENV || b == B_ARP || (b == B_GLO && !save_on)) menu_ = 0;   /* (a page's button goes to its page; the tape's work as ever) */
     if (save_on) switch (b) {
         case B_OCTD: tape_cmd(C_UNDO, 0); say_("UNDO"); return;
-        case B_OCTU: ui_ink = (uint8_t)((ui_ink + 1) % NINK); say_(INKN[ui_ink]); return;
+        case B_OCTU: ink_step(1); say_(ink_name()); return;
         case B_GLO: ui_day ^= 1; say_(ui_day ? "DAY" : "NIGHT"); return;
         case B_SEL: go_(sel); return;
         default: break;
     }
     switch (b) {
-    case B_HOME: page = PG_TAPE; break;
     case B_EDIT: page = PG_PLACES; break;
     case B_ENV: page = PG_VOICE; break;
     case B_ARP: page = PG_SHORE; break;
-    case B_GLO: page = page == PG_CLOCK ? PG_SETUP : page == PG_SETUP ? PG_ABOUT : PG_CLOCK; about_t = 0; about_n = 0; break;
+    case B_GLO: page = PG_CLOCK; break;
     case B_SEL: go_(sel); break;
     case B_SEQ: tape_cmd(C_MARK, 0); break;
     case B_PLAY: tape_cmd(C_PLAY, 0); break;
@@ -159,7 +174,8 @@ void ui_enc(int e, int d)
     boot_t = 0;
     if (octu_) { if (e >= 0 && e < K_COUNT) help_ = (uint8_t)(1 + e); return; }
     d = lim_(d, -21, 21);
-    if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_COUNT - 1); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
+    if (menu_) { menu_enc(e, d); return; }
+    if (e == K_SELECT) { if (save_on) page = (uint8_t)lim_(page + d, 0, PG_CLOCK); else sel = (uint8_t)lim_(sel + d, 0, NPLACE - 1); return; }
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
     if (e == K_PRESETS) { tape_cmd(C_ALONG, d); return; }
     if (k < 0 || k > 3) return;
@@ -180,10 +196,6 @@ void ui_enc(int e, int d)
     case PG_VOICE * 4 + 3: Vo.dec = (uint8_t)step_(Vo.dec, d); break;
     case PG_CLOCK * 4: tape_cmd(C_BPM, S.bpm + d); break;
     case PG_CLOCK * 4 + 1: tape_cmd(C_SNAP, d > 0); break;
-    case PG_SETUP * 4: host_wants = d > 0; break;
-    case PG_SETUP * 4 + 1: tape_cmd(C_HOW, d > 0); break;
-    case PG_SETUP * 4 + 2: tape_cmd(C_EARLY, lim_(S.early + d, 0, 60)); break;
-    case PG_SETUP * 4 + 3: ui_ink = (uint8_t)((ui_ink + (d > 0 ? 1 : NINK - 1)) % NINK); break;
     default: knob_t[k] = 0; break;
     }
 }
@@ -198,7 +210,7 @@ static void head(void)                                         /* what it is doi
     else if (T.rec) inv("REC", 1, 1, 7);
     else if (T.marking) text("LOOP FROM", 1, 1, 1);
     else if (T.link == LINK_ASKING) text("ASKING W/", 1, 1, 1);
-    else text("FERRIC", 1, 1, 1);
+    else text(menu_ ? "SETTINGS" : "FERRIC", 1, 1, 1);
     if (T.rolling) for (k = 0; k < 4; k++) { const int back = T.rolling && tape_rate() < 0; fill(x - 7 + (back ? 3 - k : k), 1 + k, 1, 7 - 2 * k, 1); }
     text(t, x, 1, T.link == LINK_TAPE ? 1 : 2);
     fill(0, 9, 120, 1, 1);
@@ -245,7 +257,7 @@ static void first_words(void)                                  /* before the tap
 {
     const int other = (int)((tt > BOOT_S ? tt - BOOT_S : 0) * .3f) & 1;                  /* two lines under the tape, by turns */
     strip(1.f);
-    if (!crow_here) { mid("NO CROW ON USB", 54, 1); mid("GLO TWICE: HOST ON", 95, 1); return; }
+    if (!crow_here) { mid("NO CROW ON USB", 54, 1); mid("HOLD HOME: HOST ON", 95, 1); return; }
     mid(T.link == LINK_NONE ? "W/ DIDN'T ANSWER" : "SET W/ TO TAPE", 54, 1);
     if (T.link == LINK_NONE) mid(other ? "THEN PRESS PLAY" : "SET IT TO TAPE", 95, 1);
     else mid(other ? "CROW'S SCRIPT STOPS" : "THEN PRESS PLAY", 95, other ? 2 : 1);
@@ -275,12 +287,6 @@ static void clock_view(void)
     for (i = 0; i < 16; i++) { const int x = 4 + i * 7, h = i & 3 ? 8 : 14; if (i <= at) fill(x, 82 - h, 6, h, 1); else frame(x, 82 - h, 6, h, 2); }
     mid(S.snap ? "MOVES WAIT FOR 1" : "MOVES COME AT ONCE", 92, 2);
 }
-static void setup_view(void)
-{
-    text("CROW", 3, 56, 2); text(crow_here ? "HERE" : host_on ? "NOT FOUND" : "HOST IS OFF", 33, 56, 1);
-    text("W/", 3, 70, 2); text(T.link == LINK_TAPE ? "ON TAPE" : T.link == LINK_NONE ? "NO ANSWER" : T.link == LINK_ASKING ? "ASKING" : "NOT ASKED YET", 33, 70, 1);
-    text("LOOP", 3, 84, 2); text(S.mark == MARK_LIVE ? "AS THE HEAD" : "PUT THERE", 33, 84, 1); text(S.mark == MARK_LIVE ? "PASSES" : "AFTER: A JUMP", 33, 94, 1);
-}
 static void mark_view(void)
 {
     uint32_t i = 0; int n = 0, k;
@@ -289,7 +295,7 @@ static void mark_view(void)
         for (; left; left--) { const uint8_t b = MARK[i]; for (k = 0; k < 8; k += 2) if (n < 120 * 120) fb[n++] = b >> k & 3; if (c < 128) i++; }
         if (c >= 128) i++;
     }
-    if (about_t < 3.f && !save_on) { fill(0, 112, 120, 8, 0); mid("KNOB 1 > BUILD", 113, 2); }   /* (then the tape's scale) */
+    if (about_t < 3.f) { fill(0, 112, 120, 8, 0); mid("KNOB 1 > BUILD", 113, 2); }   /* (then the tape's scale) */
 }
 static void about(void)
 {
@@ -317,20 +323,19 @@ static void dials(void)
         dial(2, "SPD", semis(p->semi), (p->semi + 24) * 1000 / 48); list(3, "DIR", p->rev ? "REV" : "FWD"); break;
     case PG_VOICE: list(0, "KEYS", keys_tape ? "TAPE" : "VOICE"); dial(1, "TONE", num(Vo.tone), Vo.tone * 10); dial(2, "ATK", num(Vo.atk), Vo.atk * 10); dial(3, "DEC", num(Vo.dec), Vo.dec * 10); break;
     case PG_CLOCK: dial(0, "BPM", num(S.bpm), (S.bpm - 30) * 1000 / 210); list(1, "SNAP", S.snap ? "ON" : "OFF"); break;
-    case PG_SETUP: list(0, "HOST", host_on ? "ON" : host_wants ? "..." : "OFF"); list(1, "MARK", S.mark == MARK_LIVE ? "LIVE" : "PUT"); if (S.mark == MARK_LIVE) dial(2, "EARLY", num(S.early), S.early * 1000 / 60); list(3, "INK", INKN[ui_ink]); break;
     default: return;
     }
     dash(50);
 }
 static void lights(void)
 {
-    static const uint8_t PB[PG_COUNT] = {B_HOME, B_EDIT, B_ENV, B_ARP, B_GLO, B_GLO, B_GLO};
+    static const uint8_t PB[PG_COUNT] = {B_HOME, B_EDIT, B_ENV, B_ARP, B_GLO, B_HOME};
     const int blink = (int)(tt * 4.f) & 1; int i;
     for (i = 0; i < 16; i++) led_key[WK[i]] = held_[WK[i]] ? 2 : (WK[i] + 5) % 12 == 0 ? 1 : 0;
     led_key[BK[0]] = S.rev ? 2 : 1; led_key[BK[1]] = led_key[BK[2]] = T.loop ? 1 : 0; led_key[BK[3]] = T.brake ? 2 : 1;
     for (i = 0; i < 7; i++) led_key[BK[4 + i]] = !S.p[i].set ? 0 : T.place == i ? 2 : 1;
     for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
-    led_btn[PB[page]] = 2; led_btn[B_LFO] = keys_tape ? 2 : 1;
+    led_btn[menu_ ? B_HOME : PB[page]] = 2; led_btn[B_LFO] = keys_tape ? 2 : 1;
     led_btn[B_PLAY] = T.wait == C_PLAY ? blink * 2 : T.rolling ? 2 : 1;
     led_btn[B_REC] = T.wait == C_REC ? blink * 2 : T.rec ? 2 : 1;
     led_btn[B_SEQ] = T.wait == C_MARK || T.marking ? blink * 2 : T.loop ? 2 : 1;
@@ -347,6 +352,7 @@ void ui_draw(void)
     for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
     if (msg_t > 0) msg_t -= dt;
     if (octu_ && octu_t < 9.f) octu_t += dt;
+    if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; menu_ ^= 1; row_ = 0; }
 #ifdef FE_TEST
     txn = 0;
 #endif
@@ -358,9 +364,10 @@ void ui_draw(void)
 #endif
     if (boot_t > 0) { boot_view(boot_t); boot_t += dt; if (boot_t >= BOOT_S) boot_t = 0; return; }
     if (h_show()) { help_view(); return; }
+    if (menu_) { menu_view(); return; }
     if (page == PG_ABOUT) about_t += dt; else about_t = 0;
     if (about_t > 99.f) about_t = 99.f;
-    if (page == PG_ABOUT && about_n != 1) { if (about_n) about_qr(); else mark_view(); if (save_on) foot(page); return; }
+    if (page == PG_ABOUT && about_n != 1) { if (about_n) about_qr(); else mark_view(); return; }
     dials();
     switch (page) {
     case PG_TAPE: if (T.link == LINK_TAPE) map_view(); else first_words(); break;
@@ -368,7 +375,6 @@ void ui_draw(void)
     case PG_VOICE: voice_view(); break;
     case PG_SHORE: shore_view(); break;
     case PG_CLOCK: clock_view(); break;
-    case PG_SETUP: setup_view(); break;
     default: about(); break;
     }
     head(); foot(page);

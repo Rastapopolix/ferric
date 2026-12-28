@@ -49,7 +49,7 @@ const $ = (i) => document.getElementById(i), key = {}; WHITE.forEach((k) => { ke
 let x, poke = () => {}, level = () => {}, ac, gain;
 const fm = fm1($("fm"), {
   screen: "Ferric's screen", hint: "Press PLAY first",
-  names: { btn: ["UNDO", "GO TO THE PLACE", "VOICE", "KEYS: VOICE OR TAPE", "PLACES", "CLOCK, SET-UP, ABOUT", "TAPE", "HOLD IT", "SHORE", "MARK A LOOP", "", "RECORD"], key, knob: ["PLACE", "ZOOM", "ALONG THE TAPE"] },
+  names: { btn: ["UNDO", "GO TO THE PLACE", "VOICE", "KEYS: VOICE OR TAPE", "PLACES", "CLOCK", "TAPE, HELD: SETTINGS", "HOLD IT", "SHORE", "MARK A LOOP", "", "RECORD"], key, knob: ["PLACE", "ZOOM", "ALONG THE TAPE"] },
   start: () => poke(), button: (b, d) => { poke(); x?.btn(b, d); }, key: (k, d) => { poke(); x?.key(k, d); }, turn: (i, d) => { poke(); x?.enc(i, d); }, master: (v) => level(v),
 });
 fm.canvas.className = "pix"; fm.canvas.tabIndex = 0;

@@ -21,6 +21,7 @@ firmware is booted and played on a PC by its tests. Nothing is saved: places are
 | `src/tape.c` | where the head is, loops, places, SNAP, UNDO, the clock |
 | `src/wire.c` | the lines to crow, their ration, crow's answers |
 | `src/ui.c`, `draw.c`, `shore.c`, `boot.c` | the panel, the screens, SHORE (the tape as Tessera's landscape), the power-on |
+| `src/menu.c` | the settings, HOME held |
 | `src/mark.h` | the maker's mark, on ABOUT |
 | `src/synth.c` | the white keys' voice, to play and record |
 | `src/web.c`, `src/site.c` | the browser; the site's own pictures, never in the FM-1 |
@@ -51,11 +52,12 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 | Black keys 1-4 | REVERSE, HALF, DOUBLE (the loop's length), STOP while held |
 | Black keys 5-11 | places 1-7; SAVE held: keep. Place 8 has no key: SELECT and SEL |
 | White keys, OCT | the voice; LFO: they turn the tape's speed, C4 normal. Naturals only: the black keys are taken |
-| HOME, EDIT, ENV, ARP, GLO | TAPE, PLACES, VOICE, SHORE, then CLOCK, SETUP, ABOUT |
+| HOME, EDIT, ENV, ARP, GLO | TAPE, PLACES, VOICE, SHORE, CLOCK |
+| HOME held | the settings: color, day or night, USB host, how a loop is marked, about |
 | FX, or SAVE + OCT- | UNDO. SAVE + OCT+ the ink, SAVE + GLO day or night |
 
 ## Not known yet
-- How a loop is best marked on a real W/: LIVE, as the head passes, or PUT there after, which jumps. Both are built (SETUP, MARK).
+- How a loop is best marked on a real W/: LIVE, as the head passes, or PUT there after, which jumps. Both are built (settings, LOOP MARK).
 - Whether `loop_scale` counts from the loop's first length or its last. Ferric asks W/ for the loop after, so it is right either way.
 - STOP pressed on W/'s own panel isn't noticed: the place stays right, PLAY's light would not.
 
@@ -63,5 +65,5 @@ Identity `FM-1_337` ("FER" on a phone's keys), USB bcdDevice `0x0901`. No SysEx 
 
 ## To put it on an FM-1
 It goes on with any installer that takes a file for the FM-1, such as Tessera's, and Tessera or any other firmware goes back the same way.
-OCT- and OCT+ held for 5 s open the update entry if nothing else answers. USB HOST is off at power-on: GLO twice, KNOB 1. **PLAY stops the script on crow
+OCT- and OCT+ held for 5 s open the update entry if nothing else answers. USB HOST is off at power-on: hold HOME, KNOB 1 to USB HOST, KNOB 2. **PLAY stops the script on crow
 until crow's next power-on. Try it on tape you don't mind losing.**
