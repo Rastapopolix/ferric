@@ -12,7 +12,7 @@ static int fb_w = 120, fb_h = 120;
 uint8_t fb[FE_FB] FE_POOL;
 static float tt;                                               /* seconds, a thirtieth a picture */
 static float knob_t[4];
-static uint8_t save_on;
+static uint8_t save_on, save_used; static float save_t;       /* SAVE held; something done with it; for how long */
 #ifdef FE_TEST                                                 /* every word drawn: the tests look for squeezed ones */
 static struct { int16_t x, y, w, h; char s[24]; } tx_[64]; static int txn;
 #define SEEN(s_, x_, y_, w_, h_) do { if (txn < 64) { int i_; tx_[txn].x = (int16_t)(x_); tx_[txn].y = (int16_t)(y_); tx_[txn].w = (int16_t)(w_); tx_[txn].h = (int16_t)(h_); for (i_ = 0; i_ < 23 && (s_)[i_]; i_++) tx_[txn].s[i_] = (s_)[i_]; tx_[txn++].s[i_] = 0; } } while (0)
@@ -57,12 +57,12 @@ static void list(int i, const char *l, const char *v)
     if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, 1);
     text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : 1);
 }
-/* the foot: this page's name alone, and on GLO's three which it is; while SAVE is held SELECT turns the pages, and it shows the ones beside it */
+/* the foot: this page's name alone; while SAVE is held SELECT turns the pages, and it shows the ones beside it */
 static void foot(int page)
 {
-    static const char *const N[PG_COUNT] = {"TAPE", "PLACES", "VOICE", "SHORE", "CLOCK", "SETUP", "ABOUT"};
+    static const char *const N[PG_COUNT] = {"TAPE", "PLACES", "VOICE", "SHORE", "CLOCK", "ABOUT"};
     int i, x = 2, a = page / 3 * 3;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
-    if (!save_on) { inv(N[page], x, 112, 1); if (page >= PG_CLOCK) text(page == PG_CLOCK ? "1/3" : page == PG_SETUP ? "2/3" : "3/3", x + tw(N[page]) + 5, 112, 2); return; }
-    for (i = a; i < a + 3 && i < PG_COUNT; i++) { if (i == page) inv(N[i], x, 112, 1); else text(N[i], x, 112, 2); x += tw(N[i]) + 5; }
+    if (!save_on) { inv(N[page], x, 112, 1); return; }
+    for (i = a; i < a + 3 && i < PG_ABOUT; i++) { if (i == page) inv(N[i], x, 112, 1); else text(N[i], x, 112, 2); x += tw(N[i]) + 5; }
 }

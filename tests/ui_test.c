@@ -3,6 +3,7 @@
  * (build/shots, for tools/sheet.py): test.sh */
 #define FE_TEST
 #include "../src/ui.c"
+#include "flash.h"
 #include "wtape.h"
 #include <stdio.h>
 #include <string.h>
@@ -17,9 +18,11 @@ static void check(void)
         for (j = 0; j < i; j++) if (tx_[i].x < tx_[j].x + tx_[j].w + 3 && tx_[j].x < tx_[i].x + tx_[i].w + 3 && tx_[i].y <= tx_[j].y + tx_[j].h && tx_[j].y <= tx_[i].y + tx_[i].h) { if (clash++ < 8) printf("     touching: %s and %s, page %d\n", tx_[j].s, tx_[i].s, page); }
     }
 }
+static void kept_test(void);
 static void press(int b) { ui_btn(b, 1); ms(2); ui_btn(b, 0); ms(2); }
 static void with_save(int b) { ui_btn(B_SAVE, 1); press(b); ui_btn(B_SAVE, 0); }
 static void shot(const char *n) { char p[80]; FILE *f; int i; ui_draw(); sprintf(p, "build/shots/%s.ppm", n); f = fopen(p, "wb"); if (!f) return; fprintf(f, "P6 120 120 255\n"); for (i = 0; i < 14400; i++) { uint32_t c = ui_rgb(fb[i]); fputc((int)(c >> 16), f); fputc((int)(c >> 8 & 255), f); fputc((int)(c & 255), f); } fclose(f); }
+#define HELD() do { ui_btn(B_HOME, 1); ms(500); ui_btn(B_HOME, 0); ms(5); } while (0)
 static void boot(void) { tape_boot(44100); syn_boot(44100); wt_boot(); ui_boot(); boot_t = 0; ui_day = ui_ink = 0; ms(40); S.bpm = 120; }
 static void quiet(void) { msg_t = 0; memset(knob_t, 0, sizeof knob_t); }
 static void boot_frames(void)                                  /* build/boot-N.bin: to lay beside the drawing it came from */
@@ -50,8 +53,14 @@ int main(void)
     ui_key(8, 1); ms(1000); ok("the fourth black key, held: the motor stops", W.speed == 0 && T.rolling); ui_key(8, 0); ms(600); ok("  let go: it starts", W.speed == 1);
     press(B_ARP); for (i = 0; i < 6; i++) { ui_key(WK[i * 2], 1); ms(140); ui_key(WK[i * 2], 0); } quiet(); shot("shore-rain"); press(B_REC); ms(2300); quiet(); shot("shore-boat"); press(B_REC); ms(2100);
     with_save(B_GLO); quiet(); shot("shore-day"); press(B_HOME); quiet(); shot("tape-day"); with_save(B_GLO);
-    press(B_GLO); ms(600); quiet(); shot("clock"); press(B_GLO); quiet(); shot("setup"); press(B_GLO); host_cpu = 23; ms(100); shot("about"); ok("ABOUT: the build first", page == PG_ABOUT && !about_n); ui_enc(K_1, 1); shot("about-qr"); with_save(B_GLO); shot("about-qr-day"); with_save(B_GLO); ok("  KNOB 1: the manual's code", about_n == 1); ui_enc(K_1, 1); shot("about-mark"); with_save(B_GLO); shot("about-mark-day"); with_save(B_GLO); ok("  KNOB 1 again: the mark", about_n == 2); ui_enc(K_1, -1); ui_enc(K_1, -1); ok("  and back", !about_n);
-    ui_btn(B_SAVE, 1); ui_enc(K_SELECT, -6); ok("SAVE and SELECT turn the pages; the place stays", page == PG_TAPE && sel == 0); quiet(); shot("tabs"); ui_btn(B_SAVE, 0);
+    press(B_GLO); ms(600); quiet(); shot("clock"); ui_btn(B_HOME, 1); ms(500); ui_btn(B_HOME, 0); quiet(); shot("settings"); ok("HOME held: the settings, the tape rolls on", menu_ && page == PG_CLOCK && T.rolling); press(B_OCTD); ok("  OCT-: back to the page", !menu_ && page == PG_CLOCK); HELD(); HELD(); ok("  held again: back too", !menu_ && page == PG_CLOCK); HELD(); press(B_EDIT); ok("  a page's button: its page", !menu_ && page == PG_PLACES); HELD(); press(B_HOME); ok("  tapped: the tape", !menu_ && page == PG_TAPE);
+    HELD(); for (i = 0; i < NINK; i++) { ui_enc(K_2, 1); check(); } ok("  ten inks, and round", !ui_ink); ui_enc(K_1, 1); ui_enc(K_2, 1); quiet(); shot("settings-day"); ui_enc(K_1, -1); for (i = 0; !i || ui_ink; i++) { ui_enc(K_2, 1); check(); } ok("  by day the seven that differ", ui_day && i == 7); ui_enc(K_1, 1); press(B_OCTU); ok("  OCT+: the next value", !ui_day);
+    ui_enc(K_SELECT, 1); ui_enc(K_2, 1); check(); ok("  the host is asked for", host_wants == 1); ui_enc(K_2, -1); k = S.mark; ui_enc(K_PRESETS, 1); ui_enc(K_2, 1); ms(5); check(); ok("  PUT, and PRESETS is the row, not the tape", S.mark == MARK_PLACED && T.rolling); with_save(B_OCTD); ms(5); ok("  UNDO in there", S.mark == k); ui_enc(K_1, 1); ui_enc(K_2, 3); ms(5); check(); ok("  EARLY", S.mark != MARK_LIVE || S.early); with_save(B_OCTD); ms(5);
+    { static const int R[] = {SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE}; for (i = 0; i < 4; i++) { ui_enc(K_1, 1); ok("  the row that is due", row_ == R[i]); ui_enc(K_2, i ? 1 : -1); check(); shot(i == 3 ? "settings-idle" : "settings-dark"); } ok("  knob accel off, the lights, the screen off, idle", !Own.accel && Own.lights && Own.dark == 1 && Own.idle); Own.idle = 0; Own.accel = 1; }
+    ui_enc(K_1, 1); check(); ui_power(2); shot("settings-batt"); ui_enc(K_1, 1); press(B_OCTU); mon_min = 0x643C90; ms(100); shot("monitor"); ok("MONITOR", menu_ == 3); press(B_OCTD); ok("  OCT-: the list again", menu_ == 1 && row_ == SU_MON);
+    ui_enc(K_1, 1); press(B_OCTU); host_cpu = 23; ms(100); shot("about"); ok("ABOUT: the build first", page == PG_ABOUT && !about_n); ui_enc(K_1, 1); shot("about-qr"); with_save(B_GLO); shot("about-qr-day"); with_save(B_GLO); ok("  KNOB 1: the manual's code", about_n == 1); ui_enc(K_1, 1); shot("about-mark"); with_save(B_GLO); shot("about-mark-day"); with_save(B_GLO); ok("  KNOB 1 again: the mark", about_n == 2); ui_enc(K_1, -1); ui_enc(K_1, -1); ok("  and back", !about_n); press(B_OCTD); ok("  OCT-: in the list again", menu_ && row_ == SU_ABOUT); press(B_HOME);
+    press(B_GLO);
+    ui_btn(B_SAVE, 1); ui_enc(K_SELECT, 9); ok("SAVE and SELECT stop at the last, CLOCK", page == PG_CLOCK); ui_enc(K_SELECT, -6); ok("SAVE and SELECT turn the pages; the place stays", page == PG_TAPE && sel == 0); quiet(); shot("tabs"); ui_btn(B_SAVE, 0);
     press(B_SEQ); ms(600); T.at = 5400 * SEC; ld_at = 21600; page = PG_SHORE; S.p[1].a = 5408 * SEC; shore_step(.03f); T.rolling = 0; ld_stars = 22; shot("shore-full-moon");
     /* every value beside every other, on every page */
     for (k = 0; k < PG_COUNT; k++) for (i = 0; i < 4; i++) {
@@ -61,14 +70,14 @@ int main(void)
               if (k == PG_PLACES) { if (!a) S.p[sel].a = v * 83 * SEC + v * 7 * TU; if (a == 1) S.p[sel].b = S.p[sel].a + (v < 3 ? 0 : v * v * SEC / 9); if (a == 2) S.p[sel].semi = (int8_t)(v % 49 - 24); if (a == 3) S.p[sel].rev = v & 1; }
               if (k == PG_VOICE) { if (!a) keys_tape = v & 1; if (a == 1) Vo.tone = (uint8_t)(v % 101); if (a == 2) Vo.atk = (uint8_t)(v % 101); if (a == 3) Vo.dec = (uint8_t)(v % 101); }
               if (k == PG_CLOCK) { if (!a) S.bpm = (uint8_t)(30 + v * 210 / 130); if (a == 1) S.snap = v & 1; }
-              if (k == PG_SETUP) { if (!a) host_on = v & 1, host_wants = v >> 1 & 1; if (a == 1) S.mark = v & 1; if (a == 2) S.early = (uint8_t)(v % 61); if (a == 3) ui_ink = (uint8_t)(v % NINK); } }
+              if (k == PG_ABOUT) { menu_ = i > 2 ? 3 : i > 1; row_ = SU_A[j % 12]; Own.kch = (uint8_t)(j % 17); Own.dark = (uint8_t)(j % 5); ui_batt = (int8_t)(j % 6 - 1); mon_min = (uint32_t)j * 7919u; mon_line(mon_out, "w.set_loop_scale(0.5)_AND_ON", 27); mon_line(mon_in, "^^w('loop_start',12.5)_X", 26); if (!a) host_on = v & 1, host_wants = v >> 1 & 1; if (a == 1) S.mark = v & 1; if (a == 2) S.early = (uint8_t)(v % 61); if (a == 3) ui_ink = (uint8_t)(v % NINK); } }
             knob_t[i] = .9f; msg_t = 0; T.wait = 0; T.rec = 0; T.at = j * 80 * SEC; T.loop = j & 1; T.a = T.at - 3 * SEC; if (T.a < 0) T.a = 0; T.b = T.a + (j + 1) * SEC; zoom = (uint8_t)(j % NZOOM); T.link = (uint8_t)(k == PG_TAPE ? LINK_TAPE : j % 4); T.rolling = 1; save_on = j % 5 == 0; note_ = (uint8_t)(24 + j % 90); noted = 1; host_cpu = (uint8_t)(j % 101); crow_here = j % 7 != 0; T.place = (int8_t)(j % 9 - 1);
             check(); } }
     boot(); { static const uint8_t WC[] = {C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_GO}; for (i = 0; i < 7; i++) for (j = 0; j < 16; j++) { T.wait = WC[i]; T.rec = T.marking = j & 1; T.link = LINK_TAPE; T.at = TAPE_END; T.rolling = 1; check(); } T.wait = 0; T.rec = T.marking = 0; }
     { static const char *const M[] = {"NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP", "KEYS: VOICE", "TEN MINUTES", "OCT +2", "KEPT"}; for (i = 0; i < 10; i++) { say_(M[i]); check(); } msg_t = 0; }
     for (i = 0; i < 4; i++) { T.link = (uint8_t)i; crow_here = i > 0; for (j = 0; j < 160; j++) check(); }
     printf("     %d pictures\n", pics); ok("every value on every page: no word squeezed, touching or off the screen", !clash);
-    { static const uint32_t OKC[] = {0xFFB0D8, 0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0, 0xECE8DC}; int no = 0;
+    { static const uint32_t OKC[] = {0xFFB0D8, 0x60FF80, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0xFF7064, 0x105422, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0, 0xECE8DC}; int no = 0;
       for (ui_day = 0; ui_day < 2; ui_day++) for (ui_ink = 0; ui_ink < NINK; ui_ink++) for (i = 0; i < 8; i++) { int in = i == 2 || i == 3; for (j = 0; j < (int)(sizeof OKC / sizeof OKC[0]); j++) in |= ui_rgb(i) == OKC[j]; no += !in; } ok("only Tessera's colours", !no); ui_day = ui_ink = 0; ok("Ferric's own ink is pink, crimson by day", ui_rgb(1) == 0xFFB0D8 && (ui_day = 1, ui_rgb(1) == 0x8C102E)); ui_day = 0; }
     { int e, n = 0; boot(); page = PG_SHORE; for (e = 0; e < TAPE_S / 30; e++) n += land_el(e) == LE_LAST;   /* the last shore */
       T.at = TAPE_END; T.loop = 0; ld_at = (float)(TAPE_S * 4); for (i = 0; i < 40; i++) { tt += .1f; check(); } for (i = 0; i < 300; i++) { ld_at = (float)(TAPE_S * 4 - i); check(); } ok("the last shore: only past the end, and it moves nothing", !n && land_el(TAPE_S / 30) == LE_LAST && T.at == TAPE_END); }
@@ -77,8 +86,9 @@ int main(void)
       S.erase = 0; ld_at = (float)((T.loop ? T.a : T.at) / TU) * 0.004f; for (i = 0; i < 90; i++) { shore_sky(.03f); fish |= fish_ != 0; } e = fish; T.went++; for (i = 0; i < 90; i++) { shore_sky(.03f); fish |= fish_ > 0; check(); } ok("a fish: only once the tape has landed on a place, and gone again", !e && fish && fish_ == 0); }
     /* help: OCT+ held. Every card fits; what is touched does nothing, to the tape least of all; a tap is still the octave */
     { static char w[H_LINES][H_WIDE + 1]; int id, n = 0, wrong = 0, p0;
-      boot(); for (j = 0; j < PG_COUNT; j++) for (id = 0; id < 37; id++) { if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; page = (uint8_t)j; { card_t c = card(id); n++; if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s, page %d\n", c.name, j); } } help_ = (uint8_t)id; octu_ = 1; check(); octu_ = 0; }
-      printf("     %d help cards\n", n); ok("every help card fits", !wrong); help_ = 0; page = PG_TAPE;
+      boot(); for (j = 0; j <= PG_COUNT; j++) for (id = 0; id < 37; id++) { menu_ = j == PG_COUNT ? id ? 1 : 3 : 0; if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; page = (uint8_t)(j % PG_COUNT); { card_t c = card(id); n++; if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s, page %d\n", c.name, j); } } help_ = (uint8_t)id; octu_ = 1; check(); octu_ = 0; }
+      printf("     %d help cards\n", n); ok("every help card fits", !wrong); help_ = 0; menu_ = 0; page = PG_TAPE;
+      { int bad = 0; for (id = 0; id < SU_COUNT; id++) { card_t c; menu_ = id < SU_HOST ? 1 : 2; row_ = (uint8_t)id; c = card(0); if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, card(1 + K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } menu_ = 0; ok("every setting has its card", !bad); }
       press(B_PLAY); ms(2500); S.p[0].set = 1; S.p[0].a = 30 * SEC; S.p[0].b = 34 * SEC; ms(50); quiet();
       { __typeof__(S) was = S; const int32_t at = T.at; const int went = (int)T.went, ink = ui_ink; ui_btn(B_OCTU, 1); for (i = 0; i < 14; i++) { ui_draw(); } ok("OCT+ held: help", h_show() && !help_); shot("help");
         for (i = 0; i < K_COUNT; i++) { ui_enc(i, 5); ms(30); if (i == K_2) shot("help-knob"); } for (i = 0; i < B_COUNT; i++) if (i != B_OCTU) { press(i); ms(60); } for (i = 0; i < 27; i++) { ui_key(i, 1); ms(20); ui_key(i, 0); }
@@ -86,6 +96,27 @@ int main(void)
         ok("  nothing touched does anything: no recording, no jump, no note", !memcmp(&was, &S, sizeof S) && T.rolling && !T.rec && !W.rec && !T.wait && !T.loop && !T.marking && !T.brake && (int)T.went == went && T.at > at && !p0 && page == PG_TAPE && !keys_tape && !ui_day && ui_ink == ink && !save_on && !oct_); }
       press(B_OCTU); ok("  tapped: the keys an octave up", oct_ == 1); press(B_OCTD); with_save(B_OCTU); ok("  SAVE and OCT+: the ink, not the octave", ui_ink == 1 && !oct_); press(B_GLO); quiet(); shot("glo-1"); press(B_PLAY); ms(2500); }
     /* anything pressed, any order */
-    { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
+    { unsigned s = 5; boot(); for (i = 0; i < 40000; i++) { if (i % 211 == 0) HELD(); if (i % 50 == 0) ui_draw(); s = s * 1103515245u + 12345u; k = (int)(s >> 16 & 7); j = (int)(s >> 20 & 31); if (k < 3) ui_key(j % 27, (int)(s >> 26 & 1)); else if (k < 5) ui_btn(j % B_COUNT, (int)(s >> 26 & 1)); else ui_enc(j % K_COUNT, (int)(s >> 26 & 15) - 7); ms(4); } ok("40000 touches at random: it stands", !W.unknown && !W.cleared && page < PG_COUNT); }
+    { int p0; boot(); page = PG_CLOCK; ui_spin = 5; k = S.bpm; ui_enc(K_1, 2); ms(5); ok("KNOB ACCEL: a fast turn goes further on BPM", S.bpm == k + 10); page = PG_TAPE; k = S.erase; ui_enc(K_2, 2); ms(5); ok("  and never on ERASE", S.erase == k + 4); ui_spin = 1; tape_cmd(C_ERASE, 0); ms(5);
+      press(B_PLAY); ms(1500); Own.idle = 1; page = PG_CLOCK; for (i = 0; i < 31 * 60; i++) ui_draw(); ok("IDLE: SHORE after a minute, the tape rolls on", page == PG_SHORE && T.rolling); p0 = S.bpm; ui_enc(K_1, 3); ms(5); ok("  a knob only takes it away", page == PG_CLOCK && S.bpm == p0); for (i = 0; i < 31 * 60; i++) ui_draw(); press(B_EDIT); ok("  and a page's button", page == PG_CLOCK); for (i = 0; i < 31 * 60; i++) ui_draw(); press(B_PLAY); ms(100); ok("  PLAY stops the tape, at the first press", page == PG_CLOCK && !T.rolling); Own.idle = 0; }
+    kept_test();
     puts(bad ? "FAILED" : "all passed"); return bad;
+}
+/* SAVE tapped: kept over a power-on; what is damaged, or another firmware's, is never read */
+static void kept_test(void)
+{
+    int i, j, k, fine; set_t was; static unsigned char good[4096]; memset(fl_, 255, sizeof fl_); fl_n = 0; boot();
+    S.bpm = 133; S.snap = 0; S.in = 40; S.mon = 70; S.mark = MARK_PLACED; S.early = 22; Vo.tone = 11; Vo.atk = 22; Vo.dec = 33; ui_ink = 4; ui_day = 1; Own.accel = 0; Own.lights = 3; Own.dark = 2; Own.idle = 1; S.semi = -5; S.rev = 1; S.erase = 100;
+    for (i = 0; i < NPLACE; i += 2) { S.p[i].set = 1; S.p[i].a = i * 1500 * SEC + 7; S.p[i].b = S.p[i].a + (i & 2 ? 0 : 9 * SEC); S.p[i].semi = (int8_t)(i * 6 - 24); S.p[i].rev = (uint8_t)(i >> 1 & 1); }
+    was = S; with_save(B_OCTD); ms(400); ok("SAVE with a button: that, and nothing kept", !fl_n); S = was; ui_btn(B_SAVE, 1); ms(900); ui_btn(B_SAVE, 0); ms(300); ok("  held and let go: nothing kept", !fl_n);
+    press(B_SAVE); ms(100); ok("SAVE tapped: kept", fl_n == 1 && !memcmp(fl_, "FER1", 4)); tape_boot(44100); Vo.tone = Vo.atk = Vo.dec = 50; ui_ink = ui_day = 0; ui_boot();
+    fine = S.bpm == 133 && !S.snap && S.in == 40 && S.mon == 70 && S.mark == MARK_PLACED && S.early == 22 && Vo.tone == 11 && Vo.atk == 22 && Vo.dec == 33 && ui_ink == 4 && ui_day == 1 && !memcmp(S.p, was.p, sizeof S.p); ok("  power-on: the places and settings are back", fine); ok("    and the knobs, lights, screen and idle", !Own.accel && Own.lights == 3 && Own.dark == 2 && Own.idle);
+    ok("  but it starts forwards, at normal speed, and ERASE at 0", !S.semi && !S.rev && !S.erase);
+    boot(); press(B_PLAY); ms(1500); press(B_SAVE); ms(3000); ok("while the tape rolls: it waits", T.rolling && fl_n == 1); tape_cmd(C_STOP, 0); ms(800); ok("  not at once after a stop", fl_n == 1); ms(1500); ok("  then written", fl_n == 2);
+    memcpy(good, fl_, sizeof good); for (i = k = 0; i < 256 * 8; i++) { memcpy(fl_, good, sizeof good); fl_[i >> 3] ^= (unsigned char)(1 << (i & 7)); tape_boot(44100); k += kp_open(); } ok("any damaged bit: not read", !k);
+    memset(fl_, 0, sizeof fl_); memcpy(fl_, "CAR1", 4); fl_[9] = 9; boot(); fl_n = 0; press(B_SAVE); ms(300); fine = !fl_n && !strcmp(msg, "OVERWRITE?"); press(B_SAVE); ms(300); ok("another firmware's save: only over it at a second tap", fine && fl_n == 1);
+    /* whole images of noise: every value is held to its range, and every page still fits */
+    { unsigned s = 9; int wrong = 0; for (k = 0; k < 3000; k++) { boot(); for (i = 0; i < 256; i++) { s = s * 1103515245u + 12345u; fl_[i] = (unsigned char)(s >> 16); } memcpy(fl_, "FER1", 4); fl_[12] = 1; fl_[14] = 11; fl_[15] = 0; fl_[27] = 2; fl_[29] = 88; fl_[30] = 0; memcpy(kp_im, fl_, 256); { const uint32_t c = kp_crc(); for (i = 0; i < 4; i++) fl_[4 + i] = (unsigned char)(c >> 8 * i); }
+        tape_boot(44100); if (!kp_open()) wrong++; for (j = 0; j < NPLACE; j++) wrong += S.p[j].a < 0 || S.p[j].a > TAPE_END || S.p[j].b < S.p[j].a || S.p[j].b > TAPE_END || S.p[j].semi < -24 || S.p[j].semi > 24; wrong += S.bpm < 30 || S.bpm > 240 || S.early > 60 || S.in > 100 || ui_ink >= NINK; if (k % 20 == 0) { page = PG_PLACES; sel = (uint8_t)(k / 20 % NPLACE); check(); } } ok("3000 images of noise: every value in its range", !wrong && !clash); }
+    fl_no = 1; boot(); press(B_SAVE); ok("no flash: it says so", !strcmp(msg, "NO FLASH")); fl_no = 0; memset(fl_, 255, sizeof fl_); boot(); fl_bad = 1; press(B_SAVE); ms(200); ok("a chip that takes nothing: NOT SAVED", !strcmp(msg, "NOT SAVED")); fl_bad = 0; memset(fl_, 255, sizeof fl_);
 }

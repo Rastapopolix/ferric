@@ -9,8 +9,9 @@
 #include "../web/wtape.h"
 enum { CTL_ = sizeof fea_o / sizeof *fea_o, MQ_ = sizeof midi_out_q / sizeof *midi_out_q };
 static unsigned char chip[1 << 20]; static unsigned writes; unsigned sim_room = 100000;
-int sim_erase(unsigned o) { (void)o; writes++; return 0; }
-int sim_prog(unsigned o, const unsigned char *s, unsigned n) { (void)o; (void)s; (void)n; writes++; return 0; }
+static unsigned outside;
+int sim_erase(unsigned o) { writes++; if (o != 0xF9000u) { outside++; return 0; } memset(chip + o, 255, 4096); return 0; }
+int sim_prog(unsigned o, const unsigned char *s, unsigned n) { unsigned i; writes++; if (o < 0xF9000u || o + n > 0xFA000u) { outside++; return 0; } for (i = 0; i < n; i++) chip[o + i] &= s[i]; return 0; }
 int sim_read(unsigned o, unsigned char *d, unsigned n) { unsigned i; for (i = 0; i < n; i++) d[i] = chip[(o + i) & 0xFFFFF]; return 0; }
 static unsigned short scr[240 * 240]; static unsigned blits;
 void sim_blit(unsigned x, unsigned y, unsigned w, unsigned h, const unsigned short *px)
@@ -45,14 +46,14 @@ int main(void)
     /* the chip's registers: plain memory at their addresses, the SPI always done */
     if (mmap((void *)0x10000, 0x200000, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0) == MAP_FAILED) { puts("no low memory"); return 1; }
     memset((void *)0x10000, 0xFF, 0x200000);
-    app_boot_settings(); app_boot_state(); wt_boot(); app_master(1024);
+    memset(chip, 255, sizeof chip); app_boot_settings(); app_boot_storage(); app_boot_state(); wt_boot(); app_master(1024);
     ok("the identity is Ferric's", !strcmp(MELODEE_ID, "FM-1_337"));
     for (i = 0; i < 12; i++) app_frame(fm1_ms += 34);
     for (i = 0; i < 240 * 240; i++) { unsigned c = swap16(scr[i]); if (c == fe_ui_pal(1) || c == fe_ui_pal(2)) lit++; else if (c && c != fe_ui_pal(3)) other++; }
     ok("the power-on is drawn, in the ink and its dims only", blits >= 2 && lit > 3000 && !other);
     key(7, 1); ok("a key ends it", fe_boot_t == 0); audio(300); key(7, 0); ok("  and is heard, with no crow", peak > .05f && peak < 1.f); audio(3000); peak = 0; audio(300); ok("  let go: silence", peak < .001f);
     btn(ID[PLAY_]); audio(50); ok("PLAY with no crow: it says so", fe_T.fe_say == fe_SAY_NO_CROW && !lg[0]);
-    btn(ID[GLO_]); btn(ID[GLO_]); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1); ok("  off until then", fe_page == fe_PG_SETUP);
+    hold(ID[HOME_]); run(600); let(ID[HOME_]); ok("HOME held: the settings", fe_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
     uh_crow = 1; run(2000); ok("a crow is there: still nothing is sent to it", !lg[0]);
     btn(ID[HOME_]); btn(ID[PLAY_]); run(1500); ok("PLAY: the tape is found and rolls", W.play && fe_T.rolling && !W.rec && W.resets == 1);
     ok("  PLAY lit", fe_led_btn[PLAY_] == 2);
@@ -65,6 +66,11 @@ int main(void)
     btn(ID[REC_]); run(300); ok("REC from a stop", W.rec); app_quiet(); audio(60); ok("an update begins: W/ stops recording at once", !W.rec && !W.play);
     btn(ID[REC_]); run(300); ok("recording again", W.rec); uh_crow = 0; run(400); ok("the cable out: Ferric knows", !fe_T.rec && !fe_T.rolling); run(2200); ok("  and crow ended it by itself", !W.rec);
     ok("no line crow wouldn't know, none too many", !W.unknown && !W.cleared && W.ii_most <= 14 && has("fw=metro.init"));
-    app_uboot_screen("UPDATE", 0); ok("nothing written to flash", writes == 0);
+    { unsigned k, c0; static const uint8_t D[11] = {1, 2, 1, 0, 0, 0, 0, 48, 0, 0xB5, 10}; uh_crow = 1; run(2500); btn(ID[PLAY_]); run(1500); btn(ID[REC_]); run(3200); ok("recording, for the dark", fe_T.rec); fe_own_in(D, 11); for (k = 0; k < 400; k++) { audio(40); app_frame(fm1_ms += 1000); } ok("SCREEN OFF: never while it records", dev_st == DEV_ON && fe_T.rec); btn(ID[REC_]); run(3200); ok("  one press ends it", !fe_T.rec);
+      for (k = 0; k < 310; k++) app_frame(fm1_ms += 1000); c0 = blits; run(1000); ok("  after it, dark in five minutes, and the tape rolls on", dev_st == DEV_OFF && blits == c0 && fe_T.rolling); hold(ID[REC_]); run(600); let(ID[REC_]); run(200); ok("  a touch only wakes it: no REC", dev_st == DEV_ON && !fe_T.rec && !fe_T.wait);
+      usb.config = 0; dev_batt = 600; run(1200); k = fe_ui_batt == 3; dev_batt = 500; run(1200); ok("BATTERY: three bars, then low", k && fe_ui_batt == 0); fe_own_boot(); btn(ID[PLAY_]); run(2400); }
+    app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
+    i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
+    app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
     printf("     .. %u ii calls waiting at most\n", (unsigned)W.ii_most); printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

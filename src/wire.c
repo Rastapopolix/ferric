@@ -4,6 +4,7 @@
  * calls until they are sent, so both are rationed here.
  * The line that would wipe a tape is not in this program: tests/safe_test.py. */
 #include "ferric.h"
+#include "wires.c"
 #ifndef FE_POOL
 #define FE_POOL
 #endif
@@ -45,6 +46,7 @@ static void line_(const char *b, char *e, int calls)
 {
     uint32_t n, i;
     *e++ = '\n'; n = (uint32_t)(e - b);
+    mon_line(mon_out, b, n);
     if (CQ - (cqw - cqr) < n) return;                          /* (never, for who asked wire_room first) */
     for (i = 0; i < n; i++) cq[(cqw + i) & (CQ - 1u)] = b[i];
     FE_PUBLISH();
@@ -129,7 +131,7 @@ void wire_in(const uint8_t *b, uint32_t n)
     uint32_t i;
     for (i = 0; i < n; i++) {
         char c = (char)b[i];
-        if (c == '\n' || c == '\r') { if (lnn < sizeof ln_) heard(); lnn = 0; }
+        if (c == '\n' || c == '\r') { if (lnn && lnn < sizeof ln_) mon_line(mon_in, (const char *)ln_, lnn); if (lnn < sizeof ln_) heard(); lnn = 0; }
         else if (lnn < sizeof ln_ - 1u) ln_[lnn++] = c; else lnn = sizeof ln_;
     }
 }
