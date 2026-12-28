@@ -52,7 +52,7 @@ int main(void)
     ok("the power-on is drawn, in the ink and its dims only", blits >= 2 && lit > 3000 && !other);
     key(7, 1); ok("a key ends it", fe_boot_t == 0); audio(300); key(7, 0); ok("  and is heard, with no crow", peak > .05f && peak < 1.f); audio(3000); peak = 0; audio(300); ok("  let go: silence", peak < .001f);
     btn(ID[PLAY_]); audio(50); ok("PLAY with no crow: it says so", fe_T.fe_say == fe_SAY_NO_CROW && !lg[0]);
-    btn(ID[GLO_]); btn(ID[GLO_]); enc(2, 1); app_usb_host(); ok("SETUP: HOST asks the platform for the port", uh.want == 1); ok("  off until then", fe_page == fe_PG_SETUP);
+    hold(ID[HOME_]); run(600); let(ID[HOME_]); ok("HOME held: the settings", fe_menu_ == 1); enc(2, 1); enc(2, 1); enc(3, 1); app_usb_host(); ok("  USB HOST asks the platform for the port", uh.want == 1);
     uh_crow = 1; run(2000); ok("a crow is there: still nothing is sent to it", !lg[0]);
     btn(ID[HOME_]); btn(ID[PLAY_]); run(1500); ok("PLAY: the tape is found and rolls", W.play && fe_T.rolling && !W.rec && W.resets == 1);
     ok("  PLAY lit", fe_led_btn[PLAY_] == 2);
