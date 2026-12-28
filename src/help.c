@@ -41,6 +41,7 @@ static const card_t HMN[11] = {{"SETTINGS", "WHAT YOU SET ONCE. PLAY, REC AND SE
 static card_t card(int id)
 {
     if (id >= 30) return HKY[id - 30];
+    if (menu_ == 3 && !id) return (card_t){"MONITOR", "THE LAST MIDI MESSAGE IN, W/ AND CROW AS THEY ARE, AND THE LAST LINE TO CROW AND FROM IT."};
     if (menu_ && (id < 8 || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HMN[id < 8 ? id : id - 10 - B_OCTD + 9];
     if (id >= 10) return HBT[id - 10];
     if (id > 3) return HKN[page][id - 4];
