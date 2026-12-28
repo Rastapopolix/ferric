@@ -34,7 +34,7 @@ static int su_change(int r, int d)
     case SU_DAY: ui_day = su_to(ui_day, d, 0, 1); break;
     case SU_MARK: tape_cmd(C_HOW, d ? d > 0 : S.mark == MARK_LIVE); break;
     case SU_EARLY: if (S.mark == MARK_LIVE) tape_cmd(C_EARLY, d ? lim_(S.early + d, 0, 60) : S.early >= 60 ? 0 : lim_(S.early + 5, 0, 60)); break;
-    case SU_ABOUT: if (d >= 0) { menu_ = 0; page = PG_ABOUT; about_t = 0; about_n = 0; about_back = 1; } break;
+    case SU_ABOUT: if (d >= 0) { menu_ = 0; page = PG_ABOUT; about_n = 0; about_back = 1; } break;
     default: return 0;
     }
     return 1;

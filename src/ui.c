@@ -9,7 +9,7 @@ uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
 enum { NINK = 10 };
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
-static float msg_t, boot_t, about_t; static uint8_t about_n;   /* ABOUT: 0 the mark, 1 the words, 2 the manual's code */ static char msg[16]; static uint32_t said_;
+static float msg_t, boot_t; static uint8_t about_n;   /* ABOUT: 0 the words, 1 the manual's code, 2 the mark */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 static int lim_(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 #include "draw.c"
@@ -128,7 +128,7 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_t = 0; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1; own_boot(); alone_ = 0; rest_ = 0;
+    boot_t = .001f; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1; own_boot(); alone_ = 0; rest_ = 0;
     (void)kp_open();
 }
 void ui_power(int l) { if (!l && ui_batt > 0) say_("BATTERY LOW"); ui_batt = (int8_t)l; }   /* the host's: bars 0-3, 4 on USB, -1 not known */
@@ -220,7 +220,7 @@ void ui_enc(int e, int d)
     if (e == K_ALGO) { zoom = (uint8_t)lim_(zoom + d, 0, NZOOM - 1); say_(ZN[zoom]); return; }
     if (e == K_PRESETS) { tape_cmd(C_ALONG, d); return; }
     if (k < 0 || k > 3) return;
-    if (page == PG_ABOUT) { if (!k) about_n = (uint8_t)lim_(about_n + (d > 0 ? 1 : -1), 0, 2); return; }   /* right: the words, then the manual; left: back */
+    if (page == PG_ABOUT) { if (!k) about_n = (uint8_t)lim_(about_n + (d > 0 ? 1 : -1), 0, 2); return; }   /* right: the manual, then the mark; left: back */
     knob_t[k] = 0.9f;
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
@@ -336,7 +336,6 @@ static void mark_view(void)
         for (; left; left--) { const uint8_t b = MARK[i]; for (k = 0; k < 8; k += 2) if (n < 120 * 120) fb[n++] = b >> k & 3; if (c < 128) i++; }
         if (c >= 128) i++;
     }
-    if (about_t < 3.f) { fill(0, 112, 120, 8, 0); mid("KNOB 1 > BUILD", 113, 2); }   /* (then the tape's scale) */
 }
 static void about(void)
 {
@@ -351,7 +350,8 @@ static void about_qr(void)                                     /* the manual, fo
 {
     const int on = ui_day ? 1 : 0, off = ui_day ? 0 : 1; int x, y;
     fill(0, 0, 120, 120, off);
-    for (y = 0; y < ABOUT_QR_N; y++) for (x = 0; x < ABOUT_QR_N; x++) if (ABOUT_QR[y] >> (ABOUT_QR_N - 1 - x) & 1u) fill(16 + x * 3, 16 + y * 3, 3, 3, on);
+    for (y = 0; y < ABOUT_QR_N; y++) for (x = 0; x < ABOUT_QR_N; x++) if (ABOUT_QR[y] >> (ABOUT_QR_N - 1 - x) & 1u) fill(16 + x * 3, 12 + y * 3, 3, 3, on);
+    mid("KNOB 1 > THE MARK", 112, on);
 }
 static void dials(void)
 {
@@ -410,9 +410,7 @@ void ui_draw(void)
     if (boot_t > 0) { boot_view(boot_t); boot_t += dt; if (boot_t >= BOOT_S) boot_t = 0; return; }
     if (h_show()) { help_view(); return; }
     if (menu_) { menu_view(); return; }
-    if (page == PG_ABOUT) about_t += dt; else about_t = 0;
-    if (about_t > 99.f) about_t = 99.f;
-    if (page == PG_ABOUT && about_n != 1) { if (about_n) about_qr(); else mark_view(); return; }
+    if (page == PG_ABOUT && about_n) { if (about_n == 1) about_qr(); else mark_view(); return; }
     dials();
     switch (page) {
     case PG_TAPE: if (T.link == LINK_TAPE) map_view(); else first_words(); break;

@@ -157,7 +157,6 @@
 #define about_back fe_about_back
 #define about_n fe_about_n
 #define about_qr fe_about_qr
-#define about_t fe_about_t
 #define act fe_act
 #define alive_t fe_alive_t
 #define alone_ fe_alone_
