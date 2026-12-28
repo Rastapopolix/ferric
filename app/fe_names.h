@@ -252,6 +252,7 @@
 #define knob_t fe_knob_t
 #define kp_ask fe_kp_ask
 #define kp_b fe_kp_b
+#define kp_calm fe_kp_calm
 #define kp_crc fe_kp_crc
 #define kp_due fe_kp_due
 #define kp_end fe_kp_end
@@ -402,15 +403,16 @@
 #define su_list fe_su_list
 #define su_midi fe_su_midi
 #define su_n fe_su_n
+#define su_name fe_su_name
+#define su_new fe_su_new
 #define su_note fe_su_note
 #define su_open fe_su_open
 #define su_outs fe_su_outs
 #define su_s fe_su_s
 #define su_say fe_su_say
+#define su_says fe_su_says
 #define su_to fe_su_to
-#define su_top fe_su_top
 #define su_value fe_su_value
-#define su_words fe_su_words
 #define syn_boot fe_syn_boot
 #define syn_key fe_syn_key
 #define syn_run fe_syn_run

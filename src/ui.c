@@ -90,7 +90,7 @@ static const char *waits(void)                                 /* what waits for
 }
 
 static void head(void);
-static const char *kp_foot(void);
+static const char *kp_foot(void); static int kp_calm(void);
 #include "menu.c"
 
 /* ---- the panel ---- */
