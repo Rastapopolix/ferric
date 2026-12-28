@@ -58,4 +58,5 @@ static void kp_frame(float dt, int busy)
     kp_due = 0;
     if (kp_write(kp_im, KP_LEN)) { kp_state = KS_FREE; kp_say("SAVED"); } else kp_say("NOT SAVED");
 }
+static int kp_calm(void) { return !kp_due && !(kp_ask > 0); }   /* the foot has nothing pressing to say */
 static const char *kp_foot(void) { return kp_due ? "WRITTEN AT STOP" : kp_ask > 0 ? "TAP SAVE AGAIN" : "TAP SAVE TO KEEP"; }

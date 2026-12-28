@@ -171,6 +171,7 @@
 #undef SU_NB
 #undef SU_NO_MIDI_OUT
 #undef SU_PICTURE
+#undef SU_QUIET
 #undef SU_ROW
 #undef SU_SEL
 #undef SU_WIRES
@@ -291,6 +292,7 @@
 #undef knob_t
 #undef kp_ask
 #undef kp_b
+#undef kp_calm
 #undef kp_crc
 #undef kp_due
 #undef kp_end
@@ -442,15 +444,16 @@
 #undef su_list
 #undef su_midi
 #undef su_n
+#undef su_name
+#undef su_new
 #undef su_note
 #undef su_open
 #undef su_outs
 #undef su_s
 #undef su_say
+#undef su_says
 #undef su_to
-#undef su_top
 #undef su_value
-#undef su_words
 #undef syn_boot
 #undef syn_key
 #undef syn_run

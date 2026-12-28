@@ -88,6 +88,7 @@ int main(void)
     { static char w[H_LINES][H_WIDE + 1]; int id, n = 0, wrong = 0, p0;
       boot(); for (j = 0; j <= PG_COUNT; j++) for (id = 0; id < 37; id++) { menu_ = j == PG_COUNT ? id ? 1 : 3 : 0; if ((id > 7 && id < 10) || (id > 23 && id < 30)) continue; page = (uint8_t)(j % PG_COUNT); { card_t c = card(id); n++; if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15) { wrong++; printf("     too long: %s, page %d\n", c.name, j); } } help_ = (uint8_t)id; octu_ = 1; check(); octu_ = 0; }
       printf("     %d help cards\n", n); ok("every help card fits", !wrong); help_ = 0; menu_ = 0; page = PG_TAPE;
+      { int bad = 0; for (id = 0; id < SU_COUNT; id++) { card_t c; menu_ = id < SU_HOST ? 1 : 2; row_ = (uint8_t)id; c = card(0); if (h_wrap(c.says, w) < 1 || !*c.name || strlen(c.name) > 15 || strcmp(c.name, card(1 + K_2).name)) { bad++; printf("     too long: %s\n", c.name); } } menu_ = 0; ok("every setting has its card", !bad); }
       press(B_PLAY); ms(2500); S.p[0].set = 1; S.p[0].a = 30 * SEC; S.p[0].b = 34 * SEC; ms(50); quiet();
       { __typeof__(S) was = S; const int32_t at = T.at; const int went = (int)T.went, ink = ui_ink; ui_btn(B_OCTU, 1); for (i = 0; i < 14; i++) { ui_draw(); } ok("OCT+ held: help", h_show() && !help_); shot("help");
         for (i = 0; i < K_COUNT; i++) { ui_enc(i, 5); ms(30); if (i == K_2) shot("help-knob"); } for (i = 0; i < B_COUNT; i++) if (i != B_OCTU) { press(i); ms(60); } for (i = 0; i < 27; i++) { ui_key(i, 1); ms(20); ui_key(i, 0); }

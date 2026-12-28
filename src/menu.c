@@ -9,11 +9,12 @@ static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_HOST, SU_MARK, SU_EARLY, SU_
 #define SU_HEAD head()
 #define SU_NO_MIDI_OUT
 #define su_foot kp_foot
+#define SU_QUIET kp_calm()
 static void su_link(int y)                                     /* MONITOR: W/, in the place of MIDI OUT */
 {
     text("W/", 2, y, 2); text(T.link == LINK_TAPE ? "ON TAPE" : T.link == LINK_NONE ? "NO ANSWER" : T.link == LINK_ASKING ? "ASKING" : "NOT ASKED YET", 2, y + 10, 1);
 }
-static void su_host(int y) { text(T.link == LINK_TAPE ? "W/ IS ON TAPE" : T.link == LINK_NONE ? "W/: NO ANSWER" : T.link == LINK_ASKING ? "W/: ASKING" : "W/: NOT ASKED YET", 2, y, 1); }
+static const char *su_host(void) { return T.link == LINK_TAPE ? "W/ IS ON TAPE" : T.link == LINK_NONE ? "W/: NO ANSWER" : T.link == LINK_ASKING ? "W/: ASKING" : "W/: NOT ASKED YET"; }
 static uint8_t su_to(int v, int d, int lo, int hi);
 static const char *su_value(int r)
 {
