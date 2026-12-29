@@ -5,11 +5,19 @@ double strtod(const char *, char **); double fmod(double, double);
 void *memset(void *, int, size_t), *memcpy(void *, const void *, size_t), *memmove(void *, const void *, size_t);
 int strcmp(const char *, const char *), strncmp(const char *, const char *, size_t); size_t strlen(const char *);
 char *strcpy(char *, const char *), *strncpy(char *, const char *, size_t), *strstr(const char *, const char *);   /* (web/mini.c in the browser) */
-#define SR 44100
+/* its rate (WT_SR) and where its tape lives (WT_MEM) are the host's: the browser and the tests run at 44100; Andamento,
+ * which has no crow and plays Ferric with this as its tape, at 48000 with the tape in its SDRAM */
+#ifndef WT_SR
+#define WT_SR 44100
+#endif
+#ifndef WT_MEM
+#define WT_MEM
+#endif
+#define SR WT_SR
 #define NT ((uint32_t)WT_SECS * SR)
 #define NQ 256
 wtape_t W;
-static int16_t tape[NT];
+static int16_t tape[NT] WT_MEM;
 static char ln[400]; static uint32_t nln;
 static char say_[2048]; static uint32_t nsay;
 typedef struct { double t; char f[24]; double v[2]; } call_t;

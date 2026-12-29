@@ -30,7 +30,7 @@ firmware is booted and played on a PC by its tests. A tap of SAVE keeps the plac
 | `docs/`, `web/pages/` | the site. `docs/shell.js` is the same file in Rinse, Insular and Carpincho |
 | `src/about_qr.h` | ABOUT's code, the manual's address (`tools/about_qr.py`) |
 | `app/app.c` | the FM-1: the hooks of Tessera's platform (`tessera/`, a pinned commit) |
-| `web/wtape.c` | the stand-in crow and W/, for the browser and the tests; never in the firmware |
+| `web/wtape.c` | the stand-in crow and W/, for the browser and the tests, and the tape itself on Andamento (no crow there yet); never in the FM-1 |
 
 `.github/workflows/build.yml` tests and builds it all on every push. On `main` it also puts the site and the newest package live, once
 Settings > Pages > Source is GitHub Actions.
