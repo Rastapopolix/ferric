@@ -7,7 +7,7 @@ Part of **[the Tessera family](https://rastapopolix.github.io/)**, free instrume
 GPL-3.0-only. To go on Tessera's platform (Theo Dainis), itself from Melodee (keremimo) and Felucca (Leo Kuroshita, Hügelton
 Instruments). W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps; none of their code is here.
 
-**Status: v0.1-dev, a test build. It has never run on an FM-1, and has only met a stand-in tape, never a crow or a W/.** The whole
+**Status: v0.1-dev, a test build. It has only met a stand-in tape, never a crow or a W/.** The whole
 firmware is booted and played on a PC by its tests. A tap of SAVE keeps the places and the settings.
 
     ./test.sh             the tests; python3 tools/sheet.py then lays out every screen in build/sheet.png
