@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * A stand-in for a crow with a W/ in its Tape engine, for the browser and the tests: it takes the lines the FM-1 sends and
  * answers as they would. Written from crow's list of commands and W/'s manual, not from W/ itself: what it can't know is an
- * option below. Not part of the firmware. The tape is WT_SECS long. */
+ * option below. Not part of the FM-1 firmware; Andamento (andamento-fw, platform/family/ferric.c) plays it as its tape. The tape is WT_SECS long. */
 #ifndef WTAPE_H
 #define WTAPE_H
 #include <stdint.h>
@@ -21,6 +21,6 @@ typedef struct {
 extern wtape_t W;
 void wt_boot(void);
 void wt_line(const uint8_t *b, uint32_t n);                    /* from the FM-1 */
-void wt_run(const float *in, float *out, uint32_t n);          /* n samples at 44100; in and out may be 0 */
+void wt_run(const float *in, float *out, uint32_t n);          /* n samples at WT_SR (44100); in and out may be 0 */
 uint32_t wt_say(uint8_t *b, uint32_t max);                     /* to the FM-1 */
 #endif
