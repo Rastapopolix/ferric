@@ -222,6 +222,7 @@ void ui_enc(int e, int d)
     if (k < 0 || k > 3) return;
     if (page == PG_ABOUT) { if (!k) about_n = about_to(about_n, d); else if (k == 1 && about_n == 3) host_turn(d > 0 ? 1 : -1); return; }   /* right: the manual, then the mark; left: back */
     knob_t[k] = 0.9f;
+    if (save_on && page == PG_TAPE && k < 2) { knob_t[k] = 0; if (T.loop) say_(k ? "LOOP END" : "LOOP START"); tape_cmd(k ? C_LB : C_LA, S.snap ? d : lim_(d * ui_spin, -32, 32)); return; }   /* the loop that plays */
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
     case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, lim_(S.erase + 2 * d, 0, 100));   /* (never faster than your hand: it decides what is lost) */ break;
@@ -386,10 +387,10 @@ static void lights(void)
 #endif
 void ui_draw(void)
 {
-    static const char *const SAID[] = {"", "NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP"};
+    static const char *const SAID[] = {"", "NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP", "NOT WHILE REC"};
     const float dt = 1.f / 30.f; int i;
     tt += dt; if (tt > 60000.f) tt = 0;
-    if (said_ != T.said) { said_ = T.said; if (T.say < 7) say_(SAID[T.say]); }
+    if (said_ != T.said) { said_ = T.said; if (T.say < 8) say_(SAID[T.say]); }
     for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
     if (msg_t > 0) msg_t -= dt;
     if (save_on && save_t < 9.f) save_t += dt;

@@ -32,11 +32,12 @@ typedef struct {                                               /* the engine's, 
     int32_t at, a, b;                                          /* the head; the loop */
     uint8_t say; uint32_t said;                                /* a word for the screen, and how many there have been */
 } live_t;
-enum { SAY_NONE, SAY_NO_CROW, SAY_NO_TAPE, SAY_REC_ENDS, SAY_EMPTY, SAY_SHORT, SAY_NO_LOOP };
+enum { SAY_NONE, SAY_NO_CROW, SAY_NO_TAPE, SAY_REC_ENDS, SAY_EMPTY, SAY_SHORT, SAY_NO_LOOP, SAY_REC_ON };
 enum { C_NONE, C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_BRAKE, C_GO, C_KEEP, C_ALONG, C_SEMI, C_ERASE, C_IN, C_MON, C_BPM, C_SNAP, C_HOW, C_EARLY, C_UNDO,
-       C_PA, C_PB, C_PS, C_PR, C_STOP, C_COUNT };
+       C_PA, C_PB, C_PS, C_PR, C_LA, C_LB, C_STOP, C_COUNT };
 /* C_STOP: at once, whatever SNAP says. C_BRAKE: held 1, let go 0; C_GO, C_KEEP: the place; C_ALONG: a loop's length each, or a second; C_SEMI .. C_EARLY: the value.
- * C_PA .. C_PR change a place that is kept, not the tape: its start and end (10 ms each), speed, direction; TO(place, by) */
+ * C_PA .. C_PR change a place that is kept, not the tape: its start and end (10 ms each), speed, direction; TO(place, by).
+ * C_LA, C_LB move the start and end of the loop that plays: a beat each with SNAP, else 10 ms */
 #define TO(k, d) ((k) * 256 + (d) + 128)
 extern set_t S;
 extern volatile live_t T;
@@ -66,6 +67,7 @@ void wire_again(int other);                                    /* make it ready 
 void wire_ask(int what), wire_speed(int32_t milli), wire_level(int which, int pc), wire_play(int on);
 void wire_rec(int on), wire_alive(void);                       /* alive: while recording, or crow stops W/ by itself */
 void wire_start(void), wire_end(void), wire_loop(int on), wire_scale(int by), wire_next(int d), wire_seek(int32_t tu);
+void wire_trim(int32_t a, int32_t b, int32_t at);              /* the loop's new ends, and the head back to where it was */
 void wire_place(int32_t a, int32_t b, int rec);                /* a loop from its ends; b <= a: only go there */
 int wire_wants(void);
 uint32_t wire_take(uint8_t *b, uint32_t max);

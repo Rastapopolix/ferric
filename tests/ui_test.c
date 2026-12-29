@@ -43,6 +43,7 @@ int main(void)
     press(B_SEQ); ms(2100); quiet(); shot("marking"); press(B_SEQ); ms(2400); quiet(); shot("loop"); ok("SEQ twice: a loop of a bar", T.loop && (T.b - T.a + SEC) / (2 * SEC) >= 1);
     ui_enc(K_ALGO, 1); ms(700); quiet(); shot("loop-minute"); ui_enc(K_ALGO, -1);
     ui_btn(B_SAVE, 1); ui_key(10, 1); ui_key(10, 0); ms(5); ui_btn(B_SAVE, 0); ok("SAVE and the fifth black key: place 1 kept", S.p[0].set && S.p[0].b > S.p[0].a);
+    if (T.loop) { const int32_t b0 = T.b; const int e0 = S.erase, sn = S.snap; S.snap = 0; ui_btn(B_SAVE, 1); ui_enc(K_2, 3); ms(5); check(); ok("SAVE held, KNOB 2: the loop's end, not ERASE", T.b > b0 && S.erase == e0); ui_enc(K_2, -3); ms(400); ui_btn(B_SAVE, 0); ms(5); ok("  and SAVE let go keeps nothing", strcmp(msg, "SAVED")); S.snap = (uint8_t)sn; } else ok("a loop to trim", 0);
     ui_enc(K_SELECT, 7); with_save(B_SEL); ok("place 8, which has no key: SELECT, then SAVE and SEL", S.p[7].set && sel == 7);
     for (i = 1; i < 7; i++) { S.p[i].set = 1; S.p[i].a = (20 + i * 400 * i) * SEC; S.p[i].b = i & 1 ? S.p[i].a + i * 3 * SEC : S.p[i].a; } S.p[1].a = 66 * SEC; S.p[1].b = 70 * SEC; S.p[2].a = S.p[2].b = 80 * SEC;
     ui_enc(K_SELECT, -7); ui_enc(K_ALGO, 1); ms(800); quiet(); shot("places-on-tape"); press(B_EDIT); quiet(); shot("places");
