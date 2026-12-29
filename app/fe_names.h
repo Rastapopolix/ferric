@@ -391,6 +391,7 @@
 #define say fe_say
 #define say_ fe_say_
 #define scale fe_scale
+#define second_ fe_second_
 #define secs fe_secs
 #define sel fe_sel
 #define semis fe_semis
@@ -450,6 +451,7 @@
 #define text fe_text
 #define tick_f fe_tick_f
 #define to_loop fe_to_loop
+#define tried fe_tried
 #define tt fe_tt
 #define turn_sin fe_turn_sin
 #define tw fe_tw
@@ -484,6 +486,7 @@
 #define want_milli fe_want_milli
 #define was_here fe_was_here
 #define went_ fe_went_
+#define wire_again fe_wire_again
 #define wire_alive fe_wire_alive
 #define wire_ask fe_wire_ask
 #define wire_boot fe_wire_boot

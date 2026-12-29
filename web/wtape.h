@@ -17,6 +17,9 @@ typedef struct {
     int scale_abs;                                             /* loop_scale counts from the loop's first length (1) or the last (0): not known */
     double clock;                                              /* how fast its clock runs beside the FM-1's: 1, near enough */
     int plugged;
+    int addr, sel, lose;                                       /* W/'s ii address, 1 or 2, and the one crow speaks to; lose: lines crow misses first */
+    double stuck;                                              /* seconds the ii line still hangs: calls wait at crow, W/ plays on */
+    int w, event;                                              /* crow knows w, and prints W/'s answers our way: without them it says nothing we'd know */
 } wtape_t;
 extern wtape_t W;
 void wt_boot(void);

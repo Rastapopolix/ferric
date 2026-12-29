@@ -16,11 +16,11 @@
 static char cq[CQ] FE_POOL;
 static volatile uint32_t cqw, cqr;
 static int32_t ii_left, ii_t;
-static uint32_t set_at, set_t_;
+static uint32_t set_at, set_t_; static uint8_t second_;        /* second_: W/ is spoken to at its second ii address */
 static char ln_[48]; static uint32_t lnn;
 static volatile struct { int32_t v; uint8_t what; } an_[8]; static volatile uint32_t anw, anr;
 
-void wire_boot(void) { cqw = cqr = 0; ii_left = II_MAX; ii_t = 0; set_at = set_t_ = 0; lnn = 0; anw = anr = 0; }
+void wire_boot(void) { cqw = cqr = 0; ii_left = II_MAX; ii_t = 0; set_at = set_t_ = second_ = 0; lnn = 0; anw = anr = 0; }
 int wire_wants(void) { return cqw != cqr; }
 uint32_t wire_take(uint8_t *b, uint32_t max)                   /* whole lines, as many as fit; a long one in pieces */
 {
@@ -60,6 +60,7 @@ void wire_tick(uint32_t tu)
     if (!crow_here) { set_at = 0; cqr = cqw; ii_left = II_MAX; }
     while (anr != anw) { uint8_t w = an_[anr & 7u].what; int32_t v = an_[anr & 7u].v; FE_PUBLISH(); anr++; tape_answer(w, v); }
 }
+void wire_again(int other) { set_at = 0; if (other) second_ ^= 1u; }
 /* crow made ready. Its own script stops until its next power-on. fw is the watchdog: if Ferric falls silent while it records (the
  * cable out, the FM-1 off), crow ends the recording by itself two seconds later. An answer is printed to the millisecond:
  * Lua's own way of writing a number would round late places on the tape to a hundredth */
@@ -68,13 +69,14 @@ int wire_setup(void)
     static const char *const L[] = {
         "crow.reset()",
         "ii.pullup(true) w=ii.wtape",
+        "w=w[1]",                                              /* its address: crow keeps the last one, so always said. A crow too old for it keeps w as it is */
         "w.event=function(e,v) print(string.format('^^fe(%s,%.3f)',e.name,v)) end",
         "fw=metro.init{event=function() w.record(0) end,time=2,count=1}",
         "w.record(0) w.play(0) w.loop_active(0) w.echo_mode(0)"};
     char b[96];
     if (set_at >= sizeof L / sizeof *L) return 1;
     if (set_t_ || !wire_room(4)) return 0;
-    line_(b, s_(b, L[set_at]), set_at == 4u ? 4 : 0);
+    line_(b, s_(b, set_at == 2u && second_ ? "w=w[2]" : L[set_at]), set_at == 5u ? 4 : 0);
     set_at++; set_t_ = 20 * TU;                                /* (a line at a time: crow's 256 bytes) */
     return 0;
 }

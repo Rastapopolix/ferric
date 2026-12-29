@@ -38,6 +38,13 @@ int main(void)
     fresh(); W.plugged = 0; ms(10); c(C_PLAY, 0); ok("no crow: it says so", T.say == SAY_NO_CROW && !T.rolling); W.plugged = 1;
     fresh(); W.tape = 0; c(C_REC, 0); ms(4000); ok("W/ not on TAPE: NO TAPE, nothing rolls or records", T.say == SAY_NO_TAPE && T.link == LINK_NONE && !T.rolling && !T.rec && !count("record(1)"));
     W.tape = 1; c(C_PLAY, 0); ms(2500); ok("  switched to TAPE and asked again: it plays", T.link == LINK_TAPE && W.play);
+    fresh(); W.lose = 5; c(C_PLAY, 0); ms(5000); c(C_PLAY, 0); ms(5000); ok("crow missed its setup: made ready again when asked again, and it plays", T.link == LINK_TAPE && W.play && T.rolling);
+    fresh(); W.addr = 2; c(C_PLAY, 0); ms(5000); ok("W/ on its second ii address: found there, and it plays", T.link == LINK_TAPE && W.play && T.rolling && !W.rec && !W.unknown);
+    fresh(); W.sel = 2; c(C_PLAY, 0); ms(1500); ok("  crow left on the second, W/ on the first: found", T.link == LINK_TAPE && W.play);
+    /* as filmed on a real W/: it plays on, but nothing is heard from it for a while */
+    fresh(); W.at = 90; c(C_SEMI, 10); c(C_PLAY, 0); ms(1500); W.stuck = 5; ms(4900); ok("the ii line hangs for 5 s while it plays: still on tape", T.link == LINK_TAPE && T.rolling && W.play);
+    ms(1600); ok("  then the place is right again, and nothing was dropped", near_(W.at, at(), .03) && !W.unknown && T.link == LINK_TAPE); c(C_SNAP, 0); c(C_PLAY, 0); ms(100); ok("  and STOP stops it", !W.play && !T.rolling);
+    fresh(); c(C_PLAY, 0); ms(1500); W.tape = 0; ms(9000); ok("  silent for good: NO TAPE", T.link == LINK_NONE && T.say == SAY_NO_TAPE);
     /* the place, for ten minutes of fuss */
     fresh(); W.late = .002; W.jitter = .004; c(C_SNAP, 0); c(C_PLAY, 0); ms(1500); track = 1; ms(5000); sprintf(t, "the head's place, played straight: within %.1f ms", worst * 1000); ok(t, worst < .012);
     c(C_SEMI, 7); ms(2000); c(C_SEMI, -12); ms(3000); c(C_REV, 0); ms(1500); ok("SPEED and REVERSE reach W/", near_(W.speed, -.5, .001)); c(C_REV, 0); c(C_SEMI, 0); ms(500); sprintf(t, "  and the place through them: within %.1f ms", worst * 1000); ok(t, worst < .03);

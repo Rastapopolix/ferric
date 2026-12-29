@@ -62,6 +62,7 @@ void wire_boot(void);
 int wire_room(int calls);                                      /* may this many ii calls go now, in one go? */
 void wire_tick(uint32_t tu);
 int wire_setup(void);                                          /* crow made ready, a line a call: 1 when it is */
+void wire_again(int other);                                    /* make it ready anew; other: for W/'s other ii address */
 void wire_ask(int what), wire_speed(int32_t milli), wire_level(int which, int pc), wire_play(int on);
 void wire_rec(int on), wire_alive(void);                       /* alive: while recording, or crow stops W/ by itself */
 void wire_start(void), wire_end(void), wire_loop(int on), wire_scale(int by), wire_next(int d), wire_seek(int32_t tu);
