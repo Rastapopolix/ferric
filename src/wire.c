@@ -107,6 +107,12 @@ void wire_place(int32_t a, int32_t b_, int rec)
     if (rec) d = s_(d, " w.record(1)");
     line_(b, d, (rec ? 2 : 0) + (b_ > a ? 5 : 2));
 }
+void wire_trim(int32_t a, int32_t b_, int32_t at)
+{
+    char b[160], *d = s_(v_(s_(b, "w.loop_active(0) w.timestamp("), ms_(a)), ") w.loop_start() w.timestamp(");
+    d = s_(v_(d, ms_(b_)), ") w.loop_end() w.timestamp(");
+    line_(b, s_(v_(d, ms_(at)), ")"), 6);
+}
 /* crow's text as it comes: ^^fe(timestamp,12.345) */
 static void heard(void)
 {

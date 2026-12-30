@@ -31,6 +31,8 @@
 #define C_HOW fe_C_HOW
 #define C_IN fe_C_IN
 #define C_KEEP fe_C_KEEP
+#define C_LA fe_C_LA
+#define C_LB fe_C_LB
 #define C_MARK fe_C_MARK
 #define C_MON fe_C_MON
 #define C_NONE fe_C_NONE
@@ -71,6 +73,11 @@
 #define IN_KEY fe_IN_KEY
 #define IN_OFF fe_IN_OFF
 #define IN_RESET fe_IN_RESET
+#define KEYSN fe_KEYSN
+#define KEYS_N fe_KEYS_N
+#define KEYS_OFF fe_KEYS_OFF
+#define KEYS_TAPE fe_KEYS_TAPE
+#define KEYS_VOICE fe_KEYS_VOICE
 #define KP_OWN fe_KP_OWN
 #define KP_PLACE fe_KP_PLACE
 #define KP_SET fe_KP_SET
@@ -131,6 +138,7 @@
 #define SAY_NO_LOOP fe_SAY_NO_LOOP
 #define SAY_NO_TAPE fe_SAY_NO_TAPE
 #define SAY_REC_ENDS fe_SAY_REC_ENDS
+#define SAY_REC_ON fe_SAY_REC_ON
 #define SAY_SHORT fe_SAY_SHORT
 #define SETC fe_SETC
 #define SRr fe_SRr
@@ -151,6 +159,7 @@
 #define SU_IN1 fe_SU_IN1
 #define SU_IN2 fe_SU_IN2
 #define SU_KCH fe_SU_KCH
+#define SU_KEYS fe_SU_KEYS
 #define SU_KIN fe_SU_KIN
 #define SU_LIGHTS fe_SU_LIGHTS
 #define SU_MARK fe_SU_MARK
@@ -464,6 +473,10 @@
 #define tick_f fe_tick_f
 #define to_loop fe_to_loop
 #define tried fe_tried
+#define trim fe_trim
+#define trim_on fe_trim_on
+#define trim_sent fe_trim_sent
+#define trim_t fe_trim_t
 #define tt fe_tt
 #define turn_sin fe_turn_sin
 #define tw fe_tw
@@ -518,6 +531,7 @@
 #define wire_start fe_wire_start
 #define wire_take fe_wire_take
 #define wire_tick fe_wire_tick
+#define wire_trim fe_wire_trim
 #define wire_wants fe_wire_wants
 #define zero fe_zero
 #define zoom fe_zoom

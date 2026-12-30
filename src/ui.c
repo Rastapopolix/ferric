@@ -8,6 +8,8 @@
 uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui_ink;
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
 enum { NONE_ = 10, NINK = 14 };                                 /* one ink each, then the sets of four */
+enum { KEYS_VOICE, KEYS_TAPE, KEYS_OFF, KEYS_N };              /* what the white keys do */
+static const char *const KEYSN[KEYS_N] = {"VOICE", "TAPE", "OFF"};
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
 static float msg_t, boot_t; static uint8_t about_n;   /* ABOUT: 0 the words, 1 the manual's code, 2 the mark */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -125,7 +127,7 @@ static void kp_i32(int32_t v) { int i; for (i = 0; i < 4; i++) kp_b((int)((uint3
 static void kp_out(void)
 {
     uint32_t a; int i;
-    a = kp_part(KP_SET); kp_b(S.bpm); kp_b(S.snap); kp_b(S.in); kp_b(S.mon); kp_b(S.mark); kp_b(S.early); kp_b(Vo.tone); kp_b(Vo.atk); kp_b(Vo.dec); kp_b(ui_ink); kp_b(ui_day); kp_end(a);
+    a = kp_part(KP_SET); kp_b(S.bpm); kp_b(S.snap); kp_b(S.in); kp_b(S.mon); kp_b(S.mark); kp_b(S.early); kp_b(Vo.tone); kp_b(Vo.atk); kp_b(Vo.dec); kp_b(ui_ink); kp_b(ui_day); kp_b(keys_tape); kp_end(a);
     { uint8_t b[OWN_N]; own_out(b); a = kp_part(KP_OWN); for (i = 0; i < (int)OWN_N; i++) kp_b(b[i]); kp_end(a); }
     a = kp_part(KP_PLACE); for (i = 0; i < NPLACE; i++) if (S.p[i].set) { kp_b(i); kp_i32(S.p[i].a); kp_i32(S.p[i].b); kp_b(S.p[i].semi + 24); kp_b(S.p[i].rev); } kp_end(a);
 }
@@ -135,6 +137,7 @@ static void kp_in(int tag, const uint8_t *d, uint32_t n)
     if (tag == KP_SET && n >= 11u) {
         S.bpm = (uint8_t)lim_(d[0], 30, 240); S.snap = d[1] & 1; S.in = (uint8_t)lim_(d[2], 0, 100); S.mon = (uint8_t)lim_(d[3], 0, 100); S.mark = d[4] ? MARK_PLACED : MARK_LIVE; S.early = (uint8_t)lim_(d[5], 0, 60);
         Vo.tone = (uint8_t)lim_(d[6], 0, 100); Vo.atk = (uint8_t)lim_(d[7], 0, 100); Vo.dec = (uint8_t)lim_(d[8], 0, 100); ui_ink = (uint8_t)(d[9] % NINK); ui_day = d[10] & 1;
+        if (n >= 12u && d[11] < KEYS_N) keys_tape = d[11];     /* (an older save has none: the voice) */
     }
     if (tag == KP_OWN) own_in(d, n);
     if (tag == KP_PLACE) for (; n >= 11u; n -= 11u, d += 11) {
@@ -171,7 +174,7 @@ void ui_key(int k, int down)
         return;
     }
     i = 53 + k + 12 * oct_;
-    if (down) { held_[k] = (uint8_t)i; note_ = (uint8_t)i; noted = 1; shore_drop(i); if (keys_tape) tape_cmd(C_SEMI, lim_(53 + k - 60 + 12 * oct_, -24, 24)); else syn_key(i, 1); }
+    if (down) { held_[k] = (uint8_t)i; if (keys_tape == KEYS_OFF) return; note_ = (uint8_t)i; noted = 1; shore_drop(i); if (keys_tape) tape_cmd(C_SEMI, lim_(53 + k - 60 + 12 * oct_, -24, 24)); else syn_key(i, 1); }
     else if (held_[k]) { syn_key(held_[k], 0); held_[k] = 0; }   /* (the note it struck, whatever the octave is now) */
 }
 void ui_btn(int b, int down)
@@ -219,7 +222,7 @@ void ui_btn(int b, int down)
     case B_PLAY: tape_cmd(C_PLAY, 0); break;
     case B_REC: tape_cmd(C_REC, 0); break;
     case B_FX: tape_cmd(C_UNDO, 0); say_("UNDO"); break;
-    case B_LFO: keys_tape ^= 1; say_(keys_tape ? "KEYS: TAPE" : "KEYS: VOICE"); break;
+    case B_LFO: keys_tape = keys_tape == KEYS_VOICE; say_(keys_tape ? "KEYS: TAPE" : "KEYS: VOICE"); break;
     case B_OCTD: oct_ = (int8_t)lim_(oct_ - 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;
     case B_OCTU: oct_ = (int8_t)lim_(oct_ + 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;
     default: break;
@@ -242,6 +245,7 @@ void ui_enc(int e, int d)
     if (k < 0 || k > 3) return;
     if (page == PG_ABOUT) { if (!k) about_n = about_to(about_n, d); else if (k == 1 && about_n == 3) host_turn(d > 0 ? 1 : -1); return; }   /* right: the manual, then the mark; left: back */
     knob_t[k] = 0.9f;
+    if (save_on && page == PG_TAPE && k < 2) { knob_t[k] = 0; if (T.loop) say_(k ? "LOOP END" : "LOOP START"); tape_cmd(k ? C_LB : C_LA, S.snap ? d : lim_(d * ui_spin, -32, 32)); return; }   /* the loop that plays */
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
     case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, lim_(S.erase + 2 * d, 0, 100));   /* (never faster than your hand: it decides what is lost) */ break;
@@ -251,7 +255,7 @@ void ui_enc(int e, int d)
     case PG_PLACES * 4 + 1: tape_cmd(C_PB, TO(sel, lim_(d * ui_spin, -100, 100))); break;
     case PG_PLACES * 4 + 2: tape_cmd(C_PS, TO(sel, d)); break;
     case PG_PLACES * 4 + 3: tape_cmd(C_PR, TO(sel, d)); break;
-    case PG_VOICE * 4: keys_tape = d > 0; break;
+    case PG_VOICE * 4: keys_tape = (uint8_t)lim_(keys_tape + (d > 0 ? 1 : -1), 0, KEYS_N - 1); break;
     case PG_VOICE * 4 + 1: Vo.tone = (uint8_t)step_(Vo.tone, d); break;
     case PG_VOICE * 4 + 2: Vo.atk = (uint8_t)step_(Vo.atk, d); break;
     case PG_VOICE * 4 + 3: Vo.dec = (uint8_t)step_(Vo.dec, d); break;
@@ -338,7 +342,8 @@ static void voice_view(void)
 {
     int i;
     for (i = 0; i < 16; i++) { const int x = 4 + i * 7, on = held_[WK[i]] != 0; if (on) fill(x, 86, 6, 18, MC(i)); else frame(x, 86, 6, 18, MD(i)); }
-    if (keys_tape) { text("KEYS TURN THE TAPE", 6, 54, 2); if (T.link == LINK_TAPE) { const char *s = semis(S.semi); big(s, 60 - tw(s), 66, 1, 2); } }
+    if (keys_tape == KEYS_OFF) text("THE KEYS ARE OFF", 12, 62, 2);
+    else if (keys_tape) { text("KEYS TURN THE TAPE", 6, 54, 2); if (T.link == LINK_TAPE) { const char *s = semis(S.semi); big(s, 60 - tw(s), 66, 1, 2); } }
     else if (noted) { const char *s = notename(note_); big(s, 60 - tw(s), 60, 1, 2); }
     else text("PLAY THE WHITE KEYS", 3, 62, 2);
 }
@@ -382,7 +387,7 @@ static void dials(void)
         if (!p->set) { char t[] = "PLACE 1 IS EMPTY"; t[6] = (char)('1' + sel); text(t, 3, 16, 1); text("HOLD SAVE, PRESS SEL", 1, 29, 2); break; }
         dial(0, "START", secs(p->a), (int)(p->a / (TAPE_END / 1000))); dial(1, "LEN", p->b > p->a ? len_(p->b - p->a) : "-", p->b > p->a ? lim_((int)((p->b - p->a) / (SEC / 50)), 0, 1000) : 0);
         dial(2, "SPD", semis(p->semi), (p->semi + 24) * 1000 / 48); list(3, "DIR", p->rev ? "REV" : "FWD"); break;
-    case PG_VOICE: list(0, "KEYS", keys_tape ? "TAPE" : "VOICE"); dial(1, "TONE", num(Vo.tone), Vo.tone * 10); dial(2, "ATK", num(Vo.atk), Vo.atk * 10); dial(3, "DEC", num(Vo.dec), Vo.dec * 10); break;
+    case PG_VOICE: list(0, "KEYS", KEYSN[keys_tape]); dial(1, "TONE", num(Vo.tone), Vo.tone * 10); dial(2, "ATK", num(Vo.atk), Vo.atk * 10); dial(3, "DEC", num(Vo.dec), Vo.dec * 10); break;
     case PG_CLOCK: dial(0, "BPM", num(S.bpm), (S.bpm - 30) * 1000 / 210); list(1, "SNAP", S.snap ? "ON" : "OFF"); break;
     default: return;
     }
@@ -396,7 +401,7 @@ static void lights(void)
     led_key[BK[0]] = S.rev ? 2 : 1; led_key[BK[1]] = led_key[BK[2]] = T.loop ? 1 : 0; led_key[BK[3]] = T.brake ? 2 : 1;
     for (i = 0; i < 7; i++) led_key[BK[4 + i]] = !S.p[i].set ? 0 : T.place == i ? 2 : 1;
     for (i = 0; i < B_COUNT; i++) led_btn[i] = 1;
-    led_btn[menu_ ? B_HOME : PB[page]] = 2; led_btn[B_LFO] = keys_tape ? 2 : 1;
+    led_btn[menu_ ? B_HOME : PB[page]] = 2; led_btn[B_LFO] = keys_tape == KEYS_TAPE ? 2 : keys_tape == KEYS_OFF ? 0 : 1;
     led_btn[B_PLAY] = T.wait == C_PLAY ? blink * 2 : T.rolling ? 2 : 1;
     led_btn[B_REC] = T.wait == C_REC ? blink * 2 : T.rec ? 2 : 1;
     led_btn[B_SEQ] = T.wait == C_MARK || T.marking ? blink * 2 : T.loop ? 2 : 1;
@@ -406,10 +411,10 @@ static void lights(void)
 #endif
 void ui_draw(void)
 {
-    static const char *const SAID[] = {"", "NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP"};
+    static const char *const SAID[] = {"", "NO CROW", "NO TAPE", "REC ENDS", "EMPTY", "TOO SHORT", "NO LOOP", "NOT WHILE REC"};
     const float dt = 1.f / 30.f; int i;
     tt += dt; if (tt > 60000.f) tt = 0;
-    if (said_ != T.said) { said_ = T.said; if (T.say < 7) say_(SAID[T.say]); }
+    if (said_ != T.said) { said_ = T.said; if (T.say < 8) say_(SAID[T.say]); }
     for (i = 0; i < 4; i++) if (knob_t[i] > 0) knob_t[i] -= dt;
     if (msg_t > 0) msg_t -= dt;
     if (save_on && save_t < 9.f) save_t += dt;

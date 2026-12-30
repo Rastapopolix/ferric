@@ -33,6 +33,8 @@
 #undef C_HOW
 #undef C_IN
 #undef C_KEEP
+#undef C_LA
+#undef C_LB
 #undef C_MARK
 #undef C_MON
 #undef C_NONE
@@ -82,6 +84,11 @@
 #undef IN_KEY
 #undef IN_OFF
 #undef IN_RESET
+#undef KEYSN
+#undef KEYS_N
+#undef KEYS_OFF
+#undef KEYS_TAPE
+#undef KEYS_VOICE
 #undef KP_LEN
 #undef KP_MAGIC
 #undef KP_OWN
@@ -158,6 +165,7 @@
 #undef SAY_NO_LOOP
 #undef SAY_NO_TAPE
 #undef SAY_REC_ENDS
+#undef SAY_REC_ON
 #undef SAY_SHORT
 #undef SEC
 #undef SEEN
@@ -183,6 +191,7 @@
 #undef SU_IN1
 #undef SU_IN2
 #undef SU_KCH
+#undef SU_KEYS
 #undef SU_KIN
 #undef SU_LIGHTS
 #undef SU_MARK
@@ -509,6 +518,10 @@
 #undef tick_f
 #undef to_loop
 #undef tried
+#undef trim
+#undef trim_on
+#undef trim_sent
+#undef trim_t
 #undef tt
 #undef turn_sin
 #undef tw
@@ -563,6 +576,7 @@
 #undef wire_start
 #undef wire_take
 #undef wire_tick
+#undef wire_trim
 #undef wire_wants
 #undef zero
 #undef zoom
