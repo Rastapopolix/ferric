@@ -1,103 +1,22 @@
-name: Device build and site
-# Tests Ferric on the PC, then builds its FM-1 package with Tessera's platform, as Soft Wax's workflow does.
-# On main it also puts the site live, with the package beside it, once Pages is on.
-on: [push, workflow_dispatch]
-permissions:
-  contents: read
+name: Keep the builds already published
+on: { push: { branches: [tmp/keep-builds] } }
+permissions: { contents: write, actions: read }
 jobs:
-  build:
+  keep:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    env:
-      JIELI_TOOLCHAIN: ${{ github.workspace }}/.deps/jieli/toolchain
-      AC79_SDK: ${{ github.workspace }}/.deps/sdk
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: Rastapopolix/tessera
-          ref: 53e1035ab2e68e2853a67690be1d9325b9318ccb
-          path: tessera
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libharfbuzz-dev libfribidi-dev libraqm-dev clang
-          python -m pip install Pillow
-      - run: platform/apply.sh
-      - run: ./test.sh
-      - uses: actions/cache@v4
-        with:
-          path: .deps
-          key: jieli-linux-sdk-d179b448-v1
-      - name: Fetch pinned SDK and toolchain
+      - shell: bash
         run: |
-          [ -x "$JIELI_TOOLCHAIN/pi32v2/bin/clang" ] || tessera/tools/get_toolchain.sh "$GITHUB_WORKSPACE/.deps/jieli"
-          [ -d "$AC79_SDK/.git" ] || git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$AC79_SDK"
-      - name: Build
-        shell: bash
-        env:
-          MELODEE_DUAL_CORE: '1'
-        run: |
-          set -o pipefail
-          python3 tessera/tools/build.py --app . 2>&1 | tee build.log
-          echo "::notice title=The build::$(tail -n 14 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
-      - run: node tests/package_test.mjs "$(ls tessera/build/ferric*.fwsc | head -1)"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ferric
-          path: |
-            tessera/build/ferric*.fwsc
-            build.log
-
-  site:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld
-      - run: web/build.sh
-      - run: node tests/web_test.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: site
-          path: build/site
-
-  # main: the site with the newest package beside it, so the install page can load it from its own address.
-  # Needs Settings > Pages > Source: GitHub Actions; until then this job says so and deploys nothing.
-  pages:
-    needs: [build, site]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    concurrency: pages
-    permissions:
-      pages: write
-      id-token: write
-    steps:
-      - name: Is GitHub Pages on?
-        id: on
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then echo "go=1" >> "$GITHUB_OUTPUT"
-          else echo "::warning title=The site is not deployed::Turn it on: Settings > Pages > Source: GitHub Actions, then run this workflow again"; fi
-      - if: steps.on.outputs.go
-        uses: actions/download-artifact@v4
-        with: { name: site, path: site }
-      - if: steps.on.outputs.go
-        uses: actions/download-artifact@v4
-        with: { name: ferric, path: pkg }
-      - if: steps.on.outputs.go
-        run: |
-          f=$(find pkg -name 'ferric*.fwsc' | head -1); [ -n "$f" ]
-          cp "$f" site/ferric.fwsc
-          printf '{"build":"%s","commit":"%s","builtAt":"%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')" > site/build.json
-      - if: steps.on.outputs.go
-        uses: actions/upload-pages-artifact@v3
-        with: { path: site }
-      - if: steps.on.outputs.go
-        uses: actions/deploy-pages@v4
+          set -eo pipefail
+          keep() {
+            gh api "repos/$GH_REPO/releases/tags/build-$1" --silent 2>/dev/null && return
+            rm -rf p; gh run download "$2" --name ferric --dir p
+            cp "$(find p -name 'ferric*.fwsc' | grep -v -- -1core | head -1)" ferric.fwsc
+            sha=$(gh api "repos/$GH_REPO/actions/runs/$2" --jq .head_sha)
+            gh release create "build-$1" ferric.fwsc --prerelease --target "$sha" --title "Test build $1" --notes "$3"
+          }
+          keep 47 52655960710 "crow keeps its own script, and stays connected at the first PLAY."
+          keep 51 52679812175 "Waits longer for W/, SAVE + PLAY rewinds to the start, roomier settings, colours and mosaic themes."
+          keep 55 52690224925 "Faders and MIDI learn, and MIDI ports by name."
+          keep 58 52718656542 "Recording by the bar, count-in, click, PUNCH, loop trim, the KEYS setting, and crow found again after a dropped connection."
