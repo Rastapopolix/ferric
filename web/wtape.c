@@ -20,13 +20,13 @@ wtape_t W;
 static int16_t tape[NT] WT_MEM;
 static char ln[400]; static uint32_t nln;
 static char say_[2048]; static uint32_t nsay;
-typedef struct { double t; char f[24]; double v[2]; } call_t;
+typedef struct { double t; char f[24]; double v[2]; int to; } call_t;
 static call_t q[NQ]; static uint32_t qw, qr; static double now, last_t; static uint32_t seed;
 
 void wt_boot(void)
 {
     memset(&W, 0, sizeof W); memset(tape, 0, sizeof tape); nln = nsay = qw = qr = 0; now = last_t = 0; seed = 1;
-    W.speed = 1; W.scale = 1; W.tape = W.plugged = 1; W.erase = 1; W.in = 1; W.mon = 1; W.late = 0.001; W.clock = 1;
+    W.speed = 1; W.scale = 1; W.tape = W.plugged = 1; W.erase = 1; W.in = 1; W.mon = 1; W.late = 0.001; W.clock = 1; W.addr = W.sel = 1;
 }
 static double rnd(void) { seed = seed * 1103515245u + 12345u; return (double)(seed >> 16 & 0x7fff) / 32768.; }
 static int said(char *b, const char *n, double v)             /* as crow's string.format('^^fe(%s,%.3f)') */
@@ -42,12 +42,12 @@ static int said(char *b, const char *n, double v)             /* as crow's strin
     for (s = ")\n\r"; *s;) *d++ = *s++;
     return (int)(d - b);
 }
-static void tell(const char *n, double v) { char b[64]; int k = said(b, n, (double)(float)v); if (nsay + (uint32_t)k < sizeof say_) { memcpy(say_ + nsay, b, (size_t)k); nsay += (uint32_t)k; } }
+static void tell(const char *n, double v) { char b[64]; if (!W.event) return; int k = said(b, n, (double)(float)v); if (nsay + (uint32_t)k < sizeof say_) { memcpy(say_ + nsay, b, (size_t)k); nsay += (uint32_t)k; } }
 static void put(const char *f, double a, double b)             /* an ii call, on its way to W/: in order, whatever the jitter */
 {
     call_t *c;
     if (qw - qr >= 16) { W.unknown++; return; }                /* (crow drops it: Ferric must never let it come to this) */
-    c = &q[qw++ % NQ]; strncpy(c->f, f, 23); c->f[23] = 0; c->v[0] = a; c->v[1] = b;
+    c = &q[qw++ % NQ]; strncpy(c->f, f, 23); c->f[23] = 0; c->v[0] = a; c->v[1] = b; c->to = W.sel;
     c->t = now + W.late + W.jitter * rnd(); if (c->t < last_t) c->t = last_t; last_t = c->t;
     if ((int)(qw - qr) > W.ii_most) W.ii_most = (int)(qw - qr);
 }
@@ -55,7 +55,7 @@ static void do_(const call_t *c)
 {
     const char *f = c->f; const double v = c->v[0];
     double len0 = W.scale > 0 ? (W.b - W.a) / W.scale : 0;
-    if (!W.tape) return;
+    if (!W.tape || c->to != W.addr) return;
     if (!strcmp(f, "record")) W.rec = v != 0;
     else if (!strcmp(f, "play")) W.play = v != 0;
     else if (!strcmp(f, "speed")) W.speed = c->v[1] != 0 ? v / c->v[1] : 0;
@@ -80,8 +80,12 @@ static void lua(char *s)                                       /* one line: only
 {
     char *p = s;
     if (strstr(s, "clear_tape")) { W.cleared = 1; return; }
+    if (W.lose > 0) { W.lose--; return; }
+    if (!strcmp(s, "w=w[1]") || !strcmp(s, "w=w[2]")) { if (W.w) W.sel = s[4] - '0'; return; }   /* (crow keeps it, over crow.reset() too) */
     if (!strcmp(s, "crow.reset()")) { W.resets++; W.fw = 0; return; }
-    if (!strncmp(s, "ii.pullup", 9) || !strncmp(s, "w.event=", 8) || !strncmp(s, "fw=metro.init", 13)) return;
+    if (!strncmp(s, "ii.pullup", 9)) { W.w = 1; return; }
+    if (!strncmp(s, "w.event=", 8)) { W.event = W.w; return; }
+    if (!strncmp(s, "fw=metro.init", 13)) return;
     while (*p) {
         char f[24]; int k = 0; double a[2] = {0, 1}; char *e;
         while (*p == ' ') p++;
@@ -89,6 +93,7 @@ static void lua(char *s)                                       /* one line: only
         if (!strncmp(p, "fw:start()", 10)) { W.fw = 2; p += 10; continue; }
         if (!strncmp(p, "fw:stop()", 9)) { W.fw = 0; p += 9; continue; }
         if (strncmp(p, "w.", 2)) { W.unknown++; return; }
+        if (!W.w) return;                                      /* (w is nil) */
         for (p += 2; *p && *p != '(' && k < 22; p++) f[k++] = *p;
         f[k] = 0; if (*p++ != '(') { W.unknown++; return; }
         if (*p == '\'') { char g[24] = "?"; k = 1; for (p++; *p && *p != '\'' && k < 22; p++) g[k++] = *p; g[k] = 0; strcpy(f, g); if (*p) p++; }
@@ -109,7 +114,8 @@ void wt_run(const float *in, float *out, uint32_t n)
     for (i = 0; i < n; i++) {
         float x = in ? in[i] : 0, y = 0;
         now += 1. / SR;
-        while (qr != qw && q[qr % NQ].t <= now) do_(&q[qr++ % NQ]);
+        if (W.stuck > 0) W.stuck -= 1. / SR;
+        else while (qr != qw && q[qr % NQ].t <= now) do_(&q[qr++ % NQ]);
         if (W.fw > 0 && (W.fw -= 1. / SR) <= 0) { W.fw = 0; put("record", 0, 1); }
         if (W.play) {
             uint32_t k = (uint32_t)(W.at * SR); float g = (float)(W.at * SR - k);

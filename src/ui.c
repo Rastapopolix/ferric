@@ -7,7 +7,7 @@
 #endif
 uint8_t led_key[27], led_btn[B_COUNT], host_on, host_wants, host_cpu, ui_day, ui_ink;
 enum { Z_LOOP, Z_1M, Z_10M, Z_ALL, NZOOM };
-enum { NINK = 10 };
+enum { NONE_ = 10, NINK = 14 };                                 /* one ink each, then the sets of four */
 static uint8_t page, sel, zoom, keys_tape, held_[27]; static int8_t oct_; static uint8_t note_, noted;
 static float msg_t, boot_t; static uint8_t about_n;   /* ABOUT: 0 the words, 1 the manual's code, 2 the mark */ static char msg[16]; static uint32_t said_;
 static const uint8_t WK[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26}, BK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
@@ -25,11 +25,16 @@ static void row_set(int d);
 #include "help.c"
 static int h_show(void) { return octu_ && (help_ || octu_t >= .4f); }
 
-/* ---- the colours: Tessera's inks, by day its light ones on its light ground (tools/gen_ui_palettes.py), and shades of them ---- */
-static const char *const INKN[NINK] = {"PINK", "YELLOW", "WHITE", "BLUE", "TURQUOISE", "HOT PINK", "LILAC", "ORANGE", "GREEN", "RED"};   /* the first is Ferric's own */
-static const uint8_t INK_AS[NINK] = {0, 1, 2, 3, 4, 0, 6, 1, 8, 0};   /* on paper some are the same: the one that stands for it */
-static const char *ink_name(void) { const int i = ui_day ? INK_AS[ui_ink % NINK] : ui_ink % NINK; return ui_day && i == 2 ? "CHARCOAL" : INKN[i]; }
-static void ink_step(int d) { int i = ui_day ? INK_AS[ui_ink % NINK] : ui_ink % NINK; do i = (i + NINK + d) % NINK; while (ui_day && INK_AS[i] != i); ui_ink = (uint8_t)i; }
+/* ---- the colours: Tessera's inks, and its sets of four (MOSAIC and its kind: the first is the screen's ink, what is chosen is white). By day its light ones
+ * on its light ground (tools/gen_ui_palettes.py); and shades of them. FIXED: ui_ink is kept, so only add at the end ---- */
+static const char *const INKN[NINK] = {"PINK", "YELLOW", "WHITE", "BLUE", "TURQUOISE", "HOT PINK", "LILAC", "ORANGE", "GREEN", "RED", "MOSAIC", "SUNSET", "OCEAN", "NEON"};   /* the first is Ferric's own */
+static const uint8_t INK_AS[NINK] = {0, 1, 2, 3, 4, 0, 6, 1, 8, 0, 10, 11, 12, 13};   /* on paper some are the same: the one that stands for it */
+static const uint32_t INKC[2][NONE_ + 4] = {{0xFFB0D8, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x60FF80, 0xFF7064, 0x00E6FF, 0xFF5AE6, 0xB4FF00, 0xFF8C00},   /* (the last four: NEON's) */
+                                            {0x8C102E, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08, 0x105422, 0x8C102E, 0x005054, 0x642882, 0x105422, 0x643C08}};
+static const uint8_t SETC[2][NINK - NONE_][4] = {{{1, 3, 5, 8}, {7, 5, 6, 1}, {3, 4, 8, 6}, {10, 11, 12, 13}}, {{1, 3, 0, 8}, {1, 0, 6, 2}, {3, 4, 8, 6}, {4, 6, 8, 1}}};   /* each its four, as INKC's */
+static int ink_at(void) { return ui_day ? INK_AS[ui_ink % NINK] : ui_ink % NINK; }
+static const char *ink_name(void) { const int i = ink_at(); return ui_day && i == 2 ? "CHARCOAL" : INKN[i]; }
+static void ink_step(int d) { int i = ink_at(); do i = (i + NINK + d) % NINK; while (ui_day && INK_AS[i] != i); ui_ink = (uint8_t)i; }
 static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 {
     uint32_t o = 0; int k;
@@ -38,11 +43,25 @@ static uint32_t shade(uint32_t c, uint32_t g, uint32_t pct)
 }
 uint32_t ui_rgb(int i)
 {
-    static const uint32_t C[2][NINK] = {{0xFFB0D8, 0xFFD020, 0xF0F0F0, 0x88C0FF, 0x40E0D0, 0xFF58B0, 0xC096FF, 0xFF9028, 0x60FF80, 0xFF7064},
-                                        {0x8C102E, 0x643C08, 0x222222, 0x1E328C, 0x005054, 0x8C102E, 0x642882, 0x643C08, 0x105422, 0x8C102E}};
-    const uint32_t c = C[ui_day & 1][ui_ink % NINK], g = ui_day ? 0xECE8DCu : 0u;
-    i &= 7;
-    return !i ? g : i == 2 ? shade(c, g, ui_day ? 70 : 84) : i == 3 ? shade(c, g, ui_day ? 35 : 42) : c;
+    const int day = ui_day & 1, n = ui_ink % NINK, set = n >= NONE_; const uint32_t g = day ? 0xECE8DCu : 0u; uint32_t c;
+    i &= 31;
+    if (i >= INKS) return INKC[day][(i - INKS) % (NONE_ + 4)];
+    if (i == 7 && set) return INKC[day][2];
+    c = INKC[day][set ? SETC[day][n - NONE_][i >= 8 ? i & 3 : 0] : n];
+    return !i ? g : i == 2 || i >= 12 ? shade(c, g, day ? 70 : 84) : i == 3 ? shade(c, g, day ? 35 : 42) : c;
+}
+/* COLOR's sheet, as Tessera's: ONE INK, a box in each; MOSAIC, a tile of four stripes for each set; the chosen one framed, its name large */
+static void ink_sheet(void)
+{
+    int k, j, ni = 0, x, y, w; const int cur = ink_at();
+    text("ONE INK", 2, 27, 2); text("MOSAIC", 2, 56, 2);
+    for (k = 0; k < NINK; k++) {
+        if (ui_day && INK_AS[k] != k) continue;
+        if (k < NONE_) { x = 2 + 12 * ni++; y = 39; w = 8; fill(x, y, w, 9, INKS + k); }
+        else { x = 2 + 29 * (k - NONE_); y = 68; w = 24; for (j = 0; j < 4; j++) fill(x + j * 6, y, 6, 9, INKS + SETC[ui_day & 1][k - NONE_][j]); }
+        if (k == cur) frame(x - 2, y - 2, w + 4, 13, 7);
+    }
+    dash(84); big(ink_name(), 2, 90, 1, 2);
 }
 uint16_t ui_pal(int i) { const uint32_t c = ui_rgb(i); return (uint16_t)((c >> 19 & 31u) << 11 | (c >> 10 & 63u) << 5 | (c >> 3 & 31u)); }
 
@@ -187,6 +206,7 @@ void ui_btn(int b, int down)
         case B_OCTU: ink_step(1); say_(ink_name()); return;
         case B_GLO: ui_day ^= 1; say_(ui_day ? "DAY" : "NIGHT"); return;
         case B_SEL: go_(sel); return;
+        case B_PLAY: tape_cmd(C_ZERO, 0); if (T.link == LINK_TAPE) say_("TAPE START"); return;
         default: break;
     }
     switch (b) {
@@ -272,26 +292,26 @@ static void map_view(void)
           for (k = 0; k < 90 && !on && s * SEC < t0 + tpp; k++, s++) on = tape_heard(s);
           if (!k) on = tape_heard(s);
           px(x, Y0, in ? 1 : 3); px(x, Y1, in ? 1 : 3);
-          for (y = Y0 + 2; y < Y1 - 1; y++) if (on ? !((t + y) & 1) : !(t % 6) && y % 4 == 0) px(x, y, on && in ? 2 : 3); }
+          for (y = Y0 + 2; y < Y1 - 1; y++) if (on ? !((t + y) & 1) : !(t % 6) && y % 4 == 0) px(x, y, on && in ? MD(1) : 3); }
     }
     for (k = 0; k < 11 && STEP[k] < 15 * tpp; k++) {}
     st = STEP[k];
     for (t = (at - 60 * tpp) / st; t <= (at + 60 * tpp) / st; t++) if (t >= 0 && t <= TAPE_END / st) { x = 60 + (int)(t * (st / tpp) + t * (st % tpp) / tpp - at / tpp); fill(x, Y1 + 2, 1, 2, 2); }
     if (T.loop || T.marking) {
-        x = 60 + (int)((T.a - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, 1); fill(x, Y0 - 3, 4, 1, 1);
-        if (T.loop) { x = 60 + (int)((T.b - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, 1); fill(x - 3, Y0 - 3, 4, 1, 1); }
+        x = 60 + (int)((T.a - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, MC(2)); fill(x, Y0 - 3, 4, 1, MC(2));
+        if (T.loop) { x = 60 + (int)((T.b - at) / tpp); fill(x, Y0 - 3, 1, Y1 - Y0 + 7, MC(2)); fill(x - 3, Y0 - 3, 4, 1, MC(2)); }
     }
     { int o[NPLACE], n = 0, i, j, near = S.p[sel].set ? lim_(S.p[sel].a / tpp - at / tpp + 60, -99, 999) : -99;                              /* the places, in the tape's order; two too near: the one chosen, else the first */
       for (k = 0; k < NPLACE; k++) if (S.p[k].set) { for (i = n++; i && S.p[o[i - 1]].a > S.p[k].a; i--) o[i] = o[i - 1]; o[i] = k; }
       for (j = 0; j < n; j++) { char d[2]; k = o[j]; t = S.p[k].a / tpp - at / tpp + 60; if (t < 3 || t > 116) continue; x = (int)t; if (k != sel && (x - last < 9 || (x > near - 9 && x < near + 9))) continue; last = x;
-        d[0] = (char)('1' + k); d[1] = 0; if (k == sel) inv(d, x - 2, 53, 1); else text(d, x - 2, 53, 2); fill(x, 62, 1, 3, k == sel ? 1 : 2); } }
+        d[0] = (char)('1' + k); d[1] = 0; if (k == sel) inv(d, x - 2, 53, MC(k)); else text(d, x - 2, 53, MD(k)); fill(x, 62, 1, 3, k == sel ? MC(k) : MD(k)); } }
     fill(60, Y0 - 1, 1, Y1 - Y0 + 3, 7); fill(58, Y0 - 3, 5, 1, 7); fill(59, Y0 - 2, 3, 1, 7);   /* the head */
     if (T.rec) fill(58, Y0, 5, Y1 - Y0 + 1, 7);
     text(ZW[zoom == Z_LOOP && !(T.loop && T.b - T.a < 45 * SEC) ? Z_1M : zoom], 2, 93, 2);   /* (CLOSE with no loop: a minute) */
-    if (T.loop) { const char *s = secs(T.b - T.a); text(s, 118 - tw(s), 93, 1); }
+    if (T.loop) { const char *s = secs(T.b - T.a); text(s, 118 - tw(s), 93, MC(2)); }
     /* all three hours: what has been recorded, the places, the window, the head */
-    for (x = 0; x < 118; x++) { int on = 0; for (k = 0; k < 92 && !on; k++) on = tape_heard(x * 92 + k); if (on) px(1 + x, 105, 1); else if (!(x & 1)) px(1 + x, 105, 3); }
-    for (k = 0; k < NPLACE; k++) if (S.p[k].set) px(1 + (int)(S.p[k].a / SEC / 92), 103, k == sel ? 1 : 2);
+    for (x = 0; x < 118; x++) { int on = 0; for (k = 0; k < 92 && !on; k++) on = tape_heard(x * 92 + k); if (on) px(1 + x, 105, MC(1)); else if (!(x & 1)) px(1 + x, 105, 3); }
+    for (k = 0; k < NPLACE; k++) if (S.p[k].set) px(1 + (int)(S.p[k].a / SEC / 92), 103, k == sel ? MC(k) : MD(k));
     x = 1 + (int)(at / SEC / 92); fill(x, 104, 1, 3, 7);
 }
 static void first_words(void)                                  /* before the tape is found: what to do */
@@ -308,16 +328,16 @@ static void places_view(void)
     int k;
     for (k = 0; k < NPLACE; k++) {
         const place_t *p = &S.p[k]; const int x = k < 4 ? 3 : 64, y = 54 + (k & 3) * 14; char d[2]; d[0] = (char)('1' + k); d[1] = 0;
-        if (k == sel) inv(d, x, y, 1); else text(d, x, y, p->set ? 1 : 2);
+        if (k == sel) inv(d, x, y, MC(k)); else text(d, x, y, p->set ? MC(k) : MD(k));
         if (!p->set) { text("-", x + 11, y, 3); continue; }
-        text(clock_(p->a), x + 11, y, k == T.place ? 1 : 2);
-        if (p->b > p->a) { int w = (int)((p->b - p->a) / (SEC / 5)); fill(x + 11, y + 9, lim_(w, 2, 41), 1, k == T.place ? 1 : 2); }
+        text(clock_(p->a), x + 11, y, k == T.place ? MC(k) : MD(k));
+        if (p->b > p->a) { int w = (int)((p->b - p->a) / (SEC / 5)); fill(x + 11, y + 9, lim_(w, 2, 41), 1, k == T.place ? MC(k) : MD(k)); }
     }
 }
 static void voice_view(void)
 {
     int i;
-    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, on = held_[WK[i]] != 0; if (on) fill(x, 86, 6, 18, 1); else frame(x, 86, 6, 18, 2); }
+    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, on = held_[WK[i]] != 0; if (on) fill(x, 86, 6, 18, MC(i)); else frame(x, 86, 6, 18, MD(i)); }
     if (keys_tape) { text("KEYS TURN THE TAPE", 6, 54, 2); if (T.link == LINK_TAPE) { const char *s = semis(S.semi); big(s, 60 - tw(s), 66, 1, 2); } }
     else if (noted) { const char *s = notename(note_); big(s, 60 - tw(s), 60, 1, 2); }
     else text("PLAY THE WHITE KEYS", 3, 62, 2);
@@ -325,7 +345,7 @@ static void voice_view(void)
 static void clock_view(void)
 {
     int i; const int at = T.rolling || T.bar ? T.bar >> 4 : -1;
-    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, h = i & 3 ? 8 : 14; if (i <= at) fill(x, 82 - h, 6, h, 1); else frame(x, 82 - h, 6, h, 2); }
+    for (i = 0; i < 16; i++) { const int x = 4 + i * 7, h = i & 3 ? 8 : 14; if (i <= at) fill(x, 82 - h, 6, h, MC(i >> 2)); else frame(x, 82 - h, 6, h, MD(i >> 2)); }
     mid(S.snap ? "MOVES WAIT FOR 1" : "MOVES COME AT ONCE", 92, 2);
 }
 static void mark_view(void)

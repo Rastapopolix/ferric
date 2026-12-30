@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * 120 x 120 dots in Tessera's Mono look: its face, its knobs. Part of ui.c. fb's bytes: 0 ground, 1 ink, 2 dim, 3 faint, 7 the accent */
+ * 120 x 120 dots in Tessera's Mono look: its face, its knobs. Part of ui.c. fb's bytes: 0 ground, 1 ink, 2 dim, 3 faint, 7 the accent;
+ * MC(k), MD(k) one of four, bright and dim: a set's own colours (MOSAIC and its kind), else the ink; INKS + i the ink i itself, for COLOR's sheet (ui.c ui_rgb) */
+#define MC(k) (8 + ((k) & 3))
+#define MD(k) (12 + ((k) & 3))
+#define INKS 16
 #include "mo_font.h"
 #ifdef FE_WIDE                                                 /* the site's: its first picture is wider than an FM-1 */
 #define FBW fb_w
@@ -38,13 +42,13 @@ static void mid(const char *s, int y, int c) { text(s, 60 - (tw(s) >> 1), y, c);
 static void inv(const char *s, int x, int y, int c) { fill(x - 1, y - 1, tw(s) + 2, 9, c); text(s, x, y, 0); }
 static void dash(int y) { int x; for (x = 0; x < 120; x += 2) px(x, y, 2); }
 /* the knobs: an amount is a dial, a choice a box; the value inverted while it turns, the name bright */
-static void label(int cx, const char *l, int hot) { text(l, cx - (tw(l) >> 1), 12, hot ? 7 : 2); }
+static void label(int i, const char *l, int hot) { text(l, 15 + i * 30 - (tw(l) >> 1), 12, hot ? 7 : MD(i)); }
 static void dial(int i, const char *l, const char *v, int at)  /* at: 0..1000 */
 {
-    int cx = 15 + i * 30, hot = knob_t[i] > 0, vx = cx - (tw(v) >> 1), a, c = hot ? 7 : 1;
+    int cx = 15 + i * 30, hot = knob_t[i] > 0, vx = cx - (tw(v) >> 1), a, c = hot ? 7 : MC(i);
     float t = (135.f + 0.27f * (float)at) * 0.01745329f;
-    label(cx, l, hot);
-    if (hot) inv(v, vx, 39, 7); else text(v, vx, 39, 1);
+    label(i, l, hot);
+    if (hot) inv(v, vx, 39, 7); else text(v, vx, 39, MC(i));
     for (a = 0; a < 64; a++) px(rd((float)cx + 7.f * fcos((float)a * 0.09817477f)), rd(28.f + 7.f * fsin((float)a * 0.09817477f)), c);
     for (a = 0; a <= 7; a++) px(rd((float)cx + (float)a * fcos(t)), rd(28.f + (float)a * fsin(t)), c);
 }
@@ -53,9 +57,9 @@ static void list(int i, const char *l, const char *v)
     int cx = 15 + i * 30, hot = knob_t[i] > 0, w = tw(v) + 4 < 27 ? 27 : tw(v) + 4, x = cx - (w >> 1);
     if (x < 0) x = 0;
     if (x > 120 - w) x = 120 - w;
-    label(cx, l, hot);
-    if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, 1);
-    text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : 1);
+    label(i, l, hot);
+    if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, MC(i));
+    text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : MC(i));
 }
 /* the foot: this page's name alone; while SAVE is held SELECT turns the pages, and it shows the ones beside it */
 static void foot(int page)

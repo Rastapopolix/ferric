@@ -38,6 +38,13 @@ int main(void)
     fresh(); W.plugged = 0; ms(10); c(C_PLAY, 0); ok("no crow: it says so", T.say == SAY_NO_CROW && !T.rolling); W.plugged = 1;
     fresh(); W.tape = 0; c(C_REC, 0); ms(4000); ok("W/ not on TAPE: NO TAPE, nothing rolls or records", T.say == SAY_NO_TAPE && T.link == LINK_NONE && !T.rolling && !T.rec && !count("record(1)"));
     W.tape = 1; c(C_PLAY, 0); ms(2500); ok("  switched to TAPE and asked again: it plays", T.link == LINK_TAPE && W.play);
+    fresh(); W.lose = 5; c(C_PLAY, 0); ms(5000); c(C_PLAY, 0); ms(5000); ok("crow missed its setup: made ready again when asked again, and it plays", T.link == LINK_TAPE && W.play && T.rolling);
+    fresh(); W.addr = 2; c(C_PLAY, 0); ms(5000); ok("W/ on its second ii address: found there, and it plays", T.link == LINK_TAPE && W.play && T.rolling && !W.rec && !W.unknown);
+    fresh(); W.sel = 2; c(C_PLAY, 0); ms(1500); ok("  crow left on the second, W/ on the first: found", T.link == LINK_TAPE && W.play);
+    /* as filmed on a real W/: it plays on, but nothing is heard from it for a while */
+    fresh(); W.at = 90; c(C_SEMI, 10); c(C_PLAY, 0); ms(1500); W.stuck = 5; ms(4900); ok("the ii line hangs for 5 s while it plays: still on tape", T.link == LINK_TAPE && T.rolling && W.play);
+    ms(1600); ok("  then the place is right again, and nothing was dropped", near_(W.at, at(), .03) && !W.unknown && T.link == LINK_TAPE); c(C_SNAP, 0); c(C_PLAY, 0); ms(100); ok("  and STOP stops it", !W.play && !T.rolling);
+    fresh(); c(C_PLAY, 0); ms(1500); W.tape = 0; ms(9000); ok("  silent for good: NO TAPE", T.link == LINK_NONE && T.say == SAY_NO_TAPE);
     /* the place, for ten minutes of fuss */
     fresh(); W.late = .002; W.jitter = .004; c(C_SNAP, 0); c(C_PLAY, 0); ms(1500); track = 1; ms(5000); sprintf(t, "the head's place, played straight: within %.1f ms", worst * 1000); ok(t, worst < .012);
     c(C_SEMI, 7); ms(2000); c(C_SEMI, -12); ms(3000); c(C_REV, 0); ms(1500); ok("SPEED and REVERSE reach W/", near_(W.speed, -.5, .001)); c(C_REV, 0); c(C_SEMI, 0); ms(500); sprintf(t, "  and the place through them: within %.1f ms", worst * 1000); ok(t, worst < .03);
@@ -70,6 +77,12 @@ int main(void)
         sprintf(t, "  and again, loop_scale counting from %s: Ferric knows what W/ made of it (%.2f s)", m ? "the first length" : "the last", W.b - W.a); ok(t, near_((T.b - T.a) / (double)SEC, W.b - W.a, .003));
     }
     fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_ALONG, 1); c(C_ALONG, 1); ms(100); ok("along, no loop: a second a click", near_(W.at, at(), .01) && W.at > 22.5 && W.at < 23.2);
+    fresh(); W.at = 40; c(C_PLAY, 0); ms(3000); c(C_ZERO, 0); ms(500); ok("to the start, rolling: at once, though SNAP is on, and it rolls on", T.rolling && W.play && W.at < .7 && near_(W.at, at(), .02));
+    c(C_PLAY, 0); ms(2100); W.at = 50; ms(1200); c(C_ZERO, 0); ms(300); ok("  stopped: it stays stopped, at zero", !T.rolling && !W.play && W.at == 0 && T.at == 0);
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); c(C_REC, 0); ms(300); i = W.rec && W.loop; c(C_ZERO, 0); ms(300); ok("  out of a loop, and the recording ends before the jump", i && !W.rec && !T.rec && !W.loop && !T.loop && W.at < .5 && T.say == SAY_REC_ENDS && !W.unknown);
+    { char *z = strstr(lg, "w.timestamp(0"), *q = lg, *l = 0; while (z && (q = strstr(q, "w.record(0)")) && q < z) l = q++; ok("  (record off is sent first)", z && l && l > strstr(lg, "w.record(1)")); }
+    fresh(); W.at = 60; c(C_ZERO, 0); ms(1500); ok("  as the first press: it finds the tape, then goes there", T.link == LINK_TAPE && !T.rolling && W.at == 0);
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000);
     c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); { double a0 = W.a; c(C_ALONG, 2); ms(400); ok("  with one: its length a click", near_(W.a - a0, 4, .02) && near_(T.a / (double)SEC, W.a, .003)); }
     for (i = 0; i < 60; i++) tape_cmd(C_ALONG, 1), ms(3); ms(500); ok("  spun hard: crow is never asked for more than it can hold", W.ii_most <= 12 && !W.unknown);
     /* the ration: everything at once, and ii calls that take 12 ms to go */

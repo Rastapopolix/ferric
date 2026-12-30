@@ -144,15 +144,15 @@ static void app_redraw(void) { gfx_forget(); }
 /* the screen: 120 x 120 bytes to two strips of 240 x 120, 2 x 2 each */
 static void fea_blit(void)
 {
-    uint16_t pal[8];
+    uint16_t pal[32];
     uint32_t i, x, y, s;
-    for (i = 0; i < 8u; i++) pal[i] = swap16(fe_ui_pal((int)i));
+    for (i = 0; i < 32u; i++) pal[i] = swap16(fe_ui_pal((int)i));
     for (s = 0; s < 2u; s++) {
         cv_begin(240, 120, 0);
         for (y = 0; y < 60u; y++) {
             const uint8_t *src = fe_fb + (s * 60u + y) * 120u;
             uint16_t *d = cv_px + y * 480u;
-            for (x = 0; x < 120u; x++) d[2u * x] = d[2u * x + 1u] = d[240u + 2u * x] = d[241u + 2u * x] = pal[src[x] & 7u];
+            for (x = 0; x < 120u; x++) d[2u * x] = d[2u * x + 1u] = d[240u + 2u * x] = d[241u + 2u * x] = pal[src[x] & 31u];
         }
         cv_blit(0, s * 120u);
     }

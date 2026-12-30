@@ -45,6 +45,7 @@
 #define C_SNAP fe_C_SNAP
 #define C_STOP fe_C_STOP
 #define C_UNDO fe_C_UNDO
+#define C_ZERO fe_C_ZERO
 #define HBT fe_HBT
 #define HKN fe_HKN
 #define HKY fe_HKY
@@ -62,6 +63,7 @@
 #define HW_SLOW fe_HW_SLOW
 #define H_LINES fe_H_LINES
 #define H_WIDE fe_H_WIDE
+#define INKC fe_INKC
 #define INKN fe_INKN
 #define INK_AS fe_INK_AS
 #define IN_CLOCK fe_IN_CLOCK
@@ -101,6 +103,10 @@
 #define LINK_NONE fe_LINK_NONE
 #define LINK_OFF fe_LINK_OFF
 #define LINK_TAPE fe_LINK_TAPE
+#define LI_GATE fe_LI_GATE
+#define LI_HILLS fe_LI_HILLS
+#define LI_MOON fe_LI_MOON
+#define LI_WATER fe_LI_WATER
 #define LV_ERASE fe_LV_ERASE
 #define LV_IN fe_LV_IN
 #define LV_MON fe_LV_MON
@@ -108,6 +114,7 @@
 #define MARK_LIVE fe_MARK_LIVE
 #define MARK_PLACED fe_MARK_PLACED
 #define NINK fe_NINK
+#define NONE_ fe_NONE_
 #define NZOOM fe_NZOOM
 #define Own fe_Own
 #define PG_ABOUT fe_PG_ABOUT
@@ -125,6 +132,7 @@
 #define SAY_NO_TAPE fe_SAY_NO_TAPE
 #define SAY_REC_ENDS fe_SAY_REC_ENDS
 #define SAY_SHORT fe_SAY_SHORT
+#define SETC fe_SETC
 #define SRr fe_SRr
 #define SU_A fe_SU_A
 #define SU_ABOUT fe_SU_ABOUT
@@ -263,7 +271,9 @@
 #define hz fe_hz
 #define ii_left fe_ii_left
 #define ii_t fe_ii_t
+#define ink_at fe_ink_at
 #define ink_name fe_ink_name
+#define ink_sheet fe_ink_sheet
 #define ink_step fe_ink_step
 #define inv fe_inv
 #define keep fe_keep
@@ -298,6 +308,7 @@
 #define label fe_label
 #define land_disc fe_land_disc
 #define land_el fe_land_el
+#define land_ink fe_land_ink
 #define land_last fe_land_last
 #define land_leg fe_land_leg
 #define land_sin fe_land_sin
@@ -391,6 +402,7 @@
 #define say fe_say
 #define say_ fe_say_
 #define scale fe_scale
+#define second_ fe_second_
 #define secs fe_secs
 #define sel fe_sel
 #define semis fe_semis
@@ -416,6 +428,7 @@
 #define su_b fe_su_b
 #define su_back fe_su_back
 #define su_change fe_su_change
+#define su_cols fe_su_cols
 #define su_hold fe_su_hold
 #define su_host fe_su_host
 #define su_i fe_su_i
@@ -450,6 +463,7 @@
 #define text fe_text
 #define tick_f fe_tick_f
 #define to_loop fe_to_loop
+#define tried fe_tried
 #define tt fe_tt
 #define turn_sin fe_turn_sin
 #define tw fe_tw
@@ -484,6 +498,7 @@
 #define want_milli fe_want_milli
 #define was_here fe_was_here
 #define went_ fe_went_
+#define wire_again fe_wire_again
 #define wire_alive fe_wire_alive
 #define wire_ask fe_wire_ask
 #define wire_boot fe_wire_boot
@@ -504,4 +519,5 @@
 #define wire_take fe_wire_take
 #define wire_tick fe_wire_tick
 #define wire_wants fe_wire_wants
+#define zero fe_zero
 #define zoom fe_zoom

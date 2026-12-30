@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the next value or
- * in, OCT- back. Every row is in sight, twelve at most; what one is for is its card, OCT+ held (help.c, su_name and su_says). MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it:
+ * in, OCT- back. The rows are eleven dots apart, as Tessera's: nine in sight, and the list moves with the row; what one is for is its card, OCT+ held (help.c, su_name and su_says). MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it:
  *   menu_, row_         0 shut, 1 the list, 2 MIDI + CROW, 3 MONITOR; the row, an SU_
  *   SU_A, SU_B, SU_NB   the rows of the two lists, by their SU_ (SU_NB 0: no second list)
  *   su_value(row)       its own rows' values; 0: one of these
@@ -8,7 +8,9 @@
  *   su_outs(o, b)       who has crow's output o, in at most three letters; 1 more than one
  *   su_foot(), SU_QUIET (it has nothing pressing to say), su_host() (words for the foot when crow is there, or 0)
  *   SU_SEL (the ink of what is chosen), SU_INV(words); SU_HEAD if it has a header of its own, which stays in sight (Ferric: the tape's time)
+ *   SU_SHEET            if COLOR has a sheet: drawn below its row once it is turned; another row, or OCT-, folds it away
  * To add a row: an SU_, its line in SU_ROW, its value and its change, and a place in SU_A or SU_B. */
+static uint8_t su_cols;                                        /* COLOR's sheet is open */
 static uint8_t su_new;                                         /* nothing changed since it was opened: the foot says where the help is */
 uint8_t ui_spin = 1; int8_t ui_batt = -1;
 static const struct { const char *name, *says; } SU_ROW[SU_COUNT] = {
@@ -42,9 +44,9 @@ static void usb_view(void)                                     /* what is on the
     for (i = 0; i < HOST_ROWS && host_line(hw_.top + i, l_[i]); i++) text(l_[i], 1, 13 + 9 * i, 1);
     t = n > HOST_ROWS ? "KNOB 2 SCROLLS" : "KNOB 1 > MANUAL"; text(t, 60 - tw(t) / 2, 112, 2);
 }
-static void su_open(int m) { menu_ = (uint8_t)m; if (m == 2) row_ = SU_B[0]; }
-static void su_hold(void) { menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }   /* HOME held: in, or all the way out */
-static void su_back(void) { if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
+static void su_open(int m) { su_cols = 0; menu_ = (uint8_t)m; if (m == 2) row_ = SU_B[0]; }
+static void su_hold(void) { su_cols = 0; menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }   /* HOME held: in, or all the way out */
+static void su_back(void) { if (su_cols) { su_cols = 0; return; } if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
 static const char *su_say(int r)
 {
     static const char *const LIT[7] = {"OFF", "LOW", "MID", "HIGH", "LOW+KEYS", "MID+KEYS", "HIGH+KEYS"}, *const DARK[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"}, *const BAT[5] = {"LOW", "1 BAR", "2 BARS", "3 BARS", "USB"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
@@ -71,6 +73,9 @@ static void row_set(int d)
     const int s = d > 0 ? 1 : d < 0 ? -1 : 0;
     if (menu_ == 3) return;
     if (row_ < SU_WIRES || row_ > SU_ABOUT) su_new = 0;         /* (going in changes nothing) */
+#ifdef SU_SHEET
+    su_cols = row_ == SU_COLOR;
+#endif
     if (su_change(row_, s)) return;
     switch (row_) {
     case SU_ACCEL: Own.accel = su_to(Own.accel, s, 0, 1); break;
@@ -92,7 +97,7 @@ static void menu_enc(int e, int d)
 {
     int n; const uint8_t *l = su_list(&n);
     if (menu_ == 3) return;
-    if (e == K_1 || e == K_SELECT || e == K_PRESETS) { int i = su_at() + (d > 0 ? 1 : -1); row_ = l[i < 0 ? 0 : i >= n ? n - 1 : i]; }
+    if (e == K_1 || e == K_SELECT || e == K_PRESETS) { int i = su_at() + (d > 0 ? 1 : -1); su_cols = 0; row_ = l[i < 0 ? 0 : i >= n ? n - 1 : i]; }
     else if (e == K_2) row_set(d);
 }
 static const char *su_midi(uint32_t m)                         /* "C4 ON CH1" */
@@ -126,12 +131,19 @@ static void menu_view(void)
         text("SENT", 2, 74, 2); text(*mon_out ? mon_out : "-", 2, 84, 1); text("IN", 2, 96, 2); { static char w[17]; const char *s = !*mon_in ? "-" : mon_in + (mon_in[0] == '^' ? 2 : 0); for (i = 0; i < 16 && s[i]; i++) w[i] = s[i]; w[i] = 0; text(w, 20, 96, 1); } text("OCT-: BACK", 2, 112, 2);
         return;
     }
-    { const int high = n > 10 ? 8 : 9, top = n > 10 ? 11 : 13;
-      for (i = 0; i < n; i++) {
-        const int r = l[i], y = top + high * i, on = r == row_;
-        v = su_say(r); if (on) fill(0, y, 120, high, SU_SEL);
-        text(SU_ROW[r].name, 2, y + (n > 10 ? 0 : 1), on ? 0 : 1); text(v, 118 - tw(v), y + (n > 10 ? 0 : 1), on ? 0 : 2);
-      } }
+    { const int vis = su_cols ? 1 : menu_ == 2 ? 7 : 9, more = n > vis && !su_cols, wide = more ? 116 : 120; int first = su_at() - vis / 2;
+      if (first > n - vis) first = n - vis;
+      if (first < 0) first = 0;
+      for (i = 0; i < vis && first + i < n; i++) {
+        const int r = l[first + i], y = 12 + 11 * i, on = r == row_;
+        v = su_say(r); if (on) fill(0, y - 1, wide, 9, SU_SEL);
+        text(SU_ROW[r].name, 2, y, on ? 0 : 1); text(v, wide - 2 - tw(v), y, on ? 0 : 2);
+      }
+      if (more) { const int h = 97 * vis / n; for (i = 11; i < 108; i += 2) px(118, i, 3); fill(118, 11 + (97 - h) * first / (n - vis), 2, h, 2); }   /* where in the list */
+#ifdef SU_SHEET
+      if (su_cols) SU_SHEET;
+#endif
+    }
     if (menu_ == 2) {                                          /* who has each of crow's outputs */
         dash(96);
         for (i = 0; i < 4; i++) { static char w[4]; w[0] = 0; k = su_outs(i, w); su_n = 0; su_i(i + 1); su_s(":"); su_s(k ? "!!" : *w ? w : "-"); for (n = 0; n < 7 && su_b[n]; n++) o_[i][n] = su_b[n]; o_[i][n] = 0; text(o_[i], 2 + 30 * i, 100, k || *w ? 1 : 2); }
