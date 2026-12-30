@@ -1,7 +1,11 @@
 name: Device build and site
 # Tests Ferric on the PC, then builds its FM-1 package with Tessera's platform, as Soft Wax's workflow does.
 # On main it also puts the site live, with the package beside it, once Pages is on.
-on: [push, workflow_dispatch]
+# The packages people can install are kept as pre-releases: main's as build-N, one for each that changes the firmware, and
+# the branch next's as next-build, the one to try before it goes into main. tools/lay_builds.py lays them into the site.
+on:
+  push: { branches: ["**"] }
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -67,14 +71,55 @@ jobs:
           name: site
           path: build/site
 
+  # main and next: the package, on a pre-release. (Not a release: Ferric has none yet, and lists of firmwares take those)
+  keep:
+    needs: build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next')
+    runs-on: ubuntu-22.04
+    concurrency: keep-${{ github.ref_name }}
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: ferric, path: pkg }
+      - shell: bash
+        run: |
+          set -eo pipefail
+          cp "$(find pkg -name 'ferric*.fwsc' | grep -v -- -1core | head -1)" ferric.fwsc
+          # what changed: the merge's own words ("Merge x: what"), or a pull request's title
+          what=$(git log -1 --format=%s | sed -n 's/^Merge [^:]*: *//p')
+          [ -n "$what" ] || what=$(git log -1 --format=%b | sed -n '/^Co-Authored-By/!p' | sed -n '/./{p;q}')
+          [ -n "$what" ] || what=$(git log -1 --format=%s)
+          printf '%s\n' "$what" > notes.md
+          if [ "$GITHUB_REF_NAME" = next ]; then
+            gh release delete next-build --cleanup-tag --yes 2>/dev/null || true
+            gh release create next-build ferric.fwsc --prerelease --target "$GITHUB_SHA" --title "Build $GITHUB_RUN_NUMBER, to try next" --notes-file notes.md
+            gh workflow run build.yml --ref main          # (the site, with it)
+            exit 0
+          fi
+          # the site or the tests alone changed: the firmware is the last build's, which stays the newest
+          last=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name | test("^build-[0-9]+$")) | "\(.tag_name[6:]) \(.target_commitish)"' | sort -rn | sed -n '1s/.* //p')
+          pin() { git show "$1:.github/workflows/build.yml" | grep -E 'ref: [0-9a-f]{40}|AC79NN_SDK|MELODEE_'; }
+          if [ -n "$last" ] && git diff --quiet "$last" HEAD -- . ':!docs' ':!web' ':!tests' ':!test.sh' ':!README.md' ':!.github' ':!tools/site.py' ':!tools/lay_builds.py' && [ "$(pin "$last")" = "$(pin HEAD)" ]; then
+            echo "::notice title=No new build::The firmware is the same as $last's"; exit 0
+          fi
+          gh release create "build-$GITHUB_RUN_NUMBER" ferric.fwsc --prerelease --target "$GITHUB_SHA" --title "Test build $GITHUB_RUN_NUMBER" --notes-file notes.md
+
   # main: the site with the newest package beside it, so the install page can load it from its own address.
   # Needs Settings > Pages > Source: GitHub Actions; until then this job says so and deploys nothing.
   pages:
-    needs: [build, site]
-    if: github.ref == 'refs/heads/main'
+    needs: [build, site, keep]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' && needs.site.result == 'success' && needs.keep.result != 'failure' }}
     runs-on: ubuntu-22.04
     concurrency: pages
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
@@ -89,13 +134,12 @@ jobs:
         uses: actions/download-artifact@v4
         with: { name: site, path: site }
       - if: steps.on.outputs.go
-        uses: actions/download-artifact@v4
-        with: { name: ferric, path: pkg }
+        uses: actions/checkout@v4
+        with: { path: repo }
       - if: steps.on.outputs.go
-        run: |
-          f=$(find pkg -name 'ferric*.fwsc' | head -1); [ -n "$f" ]
-          cp "$f" site/ferric.fwsc
-          printf '{"build":"%s","commit":"%s","builtAt":"%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')" > site/build.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 repo/tools/lay_builds.py site
       - if: steps.on.outputs.go
         uses: actions/upload-pages-artifact@v3
         with: { path: site }

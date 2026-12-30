@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"; mkdir -p build
 python3 tools/names.py --check
 python3 tests/safe_test.py
+python3 tools/lay_builds.py --test
 gcc -g -O1 -Wall -Wextra -Wdouble-promotion -Wno-misleading-indentation -Isrc -fsanitize=address,undefined -c src/tape.c -o build/tape.o
 gcc -g -O1 -Wall -Wextra -Wdouble-promotion -Wno-misleading-indentation -Isrc -fsanitize=address,undefined -c src/wire.c -o build/wire.o
 gcc -g -O2 -w -Isrc -Iweb -fsanitize=address,undefined tests/test.c web/wtape.c build/tape.o build/wire.o -lm -o build/t
