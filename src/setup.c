@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: HOME held, Tessera's list, as Achuma's: what is set once and left alone. KNOB 1, SELECT or PRESETS a row, KNOB 2 its value, OCT+ the next value or
- * in, OCT- back. The rows are eleven dots apart, as Tessera's: nine in sight, and the list moves with the row; what one is for is its card, OCT+ held (help.c, su_name and su_says). MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it:
- *   menu_, row_         0 shut, 1 the list, 2 MIDI + CROW, 3 MONITOR; the row, an SU_
+ * in, OCT- back. The rows are eleven dots apart, as Tessera's: nine in sight, and the list moves with the row; what one is for is its card, OCT+ held (help.c, su_name and su_says). MIDI + CROW is a list of its own, MONITOR a page. The same file in Carpincho, Insular and Ferric; part of ui.c's unit, which has before it host.c, faders.c and:
+ *   menu_, row_         0 shut, 1 the list, 2 MIDI + CROW, 3 MONITOR, 4 FADERS (faders.c, which comes with FD_TOP and the rest it asks for); the row, an SU_
  *   SU_A, SU_B, SU_NB   the rows of the two lists, by their SU_ (SU_NB 0: no second list)
  *   su_value(row)       its own rows' values; 0: one of these
  *   su_change(row, d)   and changing them, d 0 the next one round; 0: one of these
@@ -20,7 +20,8 @@ static const struct { const char *name, *says; } SU_ROW[SU_COUNT] = {
     {"ABOUT", "WHO MADE IT, THE BUILD, WHAT USB HOST FOUND WHILE IT IS ON, THE MANUAL."}, {"USB HOST", "RUNS CROW OR MIDI GEAR FROM THE USB PORT. A COMPUTER DOES NOT SEE THE FM-1 THEN. OFF AT POWER-ON."}, {"MIDI CLOCK OUT", "SENDS CLOCK, START AND STOP."},
     {"MIDI SETS KEY", "A NOTE COMING IN SETS THE KEY."}, {"KEY CHANNEL", "THE CHANNEL MIDI SETS KEY LISTENS TO."}, {"CROW CLOCK", "A PULSE EACH STEP, ON THIS OUTPUT OF CROW."}, {"CROW GLIDE", "PITCH SLIDES, UP TO A SECOND."},
     {"CROW 0 VOLTS", "THE NOTE AT 0 V ON CROW'S OWN OUTPUTS."}, {"CROW IN 1", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."}, {"CROW IN 2", "CLOCK: A PULSE A STEP. KEY: ITS VOLTS. RESET: FROM THE TOP."},
-    {"LOOP MARK", "LIVE: AS THE HEAD PASSES. PUT: AFTER, AND IT JUMPS."}, {"MARK EARLY", "FOR LIVE: THE MARK IS SENT THIS FAR AHEAD."}, {"KEYS", "THE WHITE KEYS. VOICE: THEY PLAY THE FM-1'S OWN SOUND. TAPE: THEY TURN THE TAPE'S SPEED. OFF: NOTHING."},
+    {"LOOP MARK", "LIVE: AS THE HEAD PASSES. PUT: AFTER, AND IT JUMPS."}, {"MARK EARLY", "FOR LIVE: THE MARK IS SENT THIS FAR AHEAD."},
+    {"FADERS", "A 16N OR 16NX, OR ANY KNOB THAT SENDS CCS, ON THE SETTINGS. 24 LINKS."}, {"KEYS", "THE WHITE KEYS. VOICE: THEY PLAY THE FM-1'S OWN SOUND. TAPE: THEY TURN THE TAPE'S SPEED. OFF: NOTHING."},
     {"CLICK", "A BEAT YOU HEAR. PLAY: NOT WHILE IT RECORDS, AS W/ HEARS IT TOO IF THE FM-1 IS PATCHED INTO IT. ALL: THEN TOO."}, {"PUNCH", "REC RECORDS ONLY FROM THE LOOP'S START TO ITS END, ONCE. ALSO SAVE + REC. OFF AT POWER-ON."}};
 static const char *su_name(int r) { return SU_ROW[r % SU_COUNT].name; }
 static const char *su_says(int r) { return SU_ROW[r % SU_COUNT].says; }
@@ -30,7 +31,6 @@ static void su_i(int v) { char t[4]; int k = 0; do t[k++] = (char)('0' + v % 10)
 static void su_note(int m) { static const char N[] = "C C#D D#E F F#G G#A A#B "; char a[3]; a[0] = N[m % 12 * 2]; a[1] = N[m % 12 * 2 + 1] == ' ' ? 0 : N[m % 12 * 2 + 1]; a[2] = 0; su_s(a); if (m > 11) su_i(m / 12 - 1); }
 static const uint8_t *su_list(int *n) { *n = menu_ == 2 ? SU_NB : (int)sizeof SU_A; return menu_ == 2 ? SU_B : SU_A; }
 static int su_at(void) { int n, i; const uint8_t *l = su_list(&n); for (i = 0; i < n - 1 && l[i] != row_; i++) {} return i; }
-#include "host.c"
 /* ABOUT, KNOB 1: 0 the words, 3 USB HOST's scan (only while it is on), 1 the manual's code, 2 the mark */
 static uint8_t about_to(int n, int d)
 {
@@ -47,7 +47,7 @@ static void usb_view(void)                                     /* what is on the
 }
 static void su_open(int m) { su_cols = 0; menu_ = (uint8_t)m; if (m == 2) row_ = SU_B[0]; }
 static void su_hold(void) { su_cols = 0; menu_ = menu_ ? 0 : 1; row_ = SU_A[0]; su_new = 1; }   /* HOME held: in, or all the way out */
-static void su_back(void) { if (su_cols) { su_cols = 0; return; } if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : SU_MON; menu_ = 1; } else menu_ = 0; }
+static void su_back(void) { if (su_cols) { su_cols = 0; return; } if (menu_ > 1) { row_ = menu_ == 2 ? SU_WIRES : menu_ == 4 ? SU_FADERS : SU_MON; menu_ = 1; } else menu_ = 0; }
 static const char *su_say(int r)
 {
     static const char *const LIT[7] = {"OFF", "LOW", "MID", "HIGH", "LOW+KEYS", "MID+KEYS", "HIGH+KEYS"}, *const DARK[5] = {"NEVER", "5 MIN", "15 MIN", "30 MIN", "60 MIN"}, *const BAT[5] = {"LOW", "1 BAR", "2 BARS", "3 BARS", "USB"}, *const INN[IN_COUNT] = {"OFF", "CLOCK", "KEY", "RESET"};
@@ -73,7 +73,8 @@ static void row_set(int d)
 {
     const int s = d > 0 ? 1 : d < 0 ? -1 : 0;
     if (menu_ == 3) return;
-    if (row_ < SU_WIRES || row_ > SU_ABOUT) su_new = 0;         /* (going in changes nothing) */
+    if (menu_ == 4) return;
+    if ((row_ < SU_WIRES || row_ > SU_ABOUT) && row_ != SU_FADERS) su_new = 0;         /* (going in changes nothing) */
 #ifdef SU_SHEET
     su_cols = row_ == SU_COLOR;
 #endif
@@ -85,6 +86,7 @@ static void row_set(int d)
     case SU_IDLE: Own.idle = su_to(Own.idle, s, 0, 1); break;
     case SU_WIRES: if (d >= 0) su_open(2); break;
     case SU_MON: if (d >= 0) su_open(3); break;
+    case SU_FADERS: if (d >= 0) su_open(4); break;
     case SU_HOST: host_wants = su_to(host_wants, s, 0, 1); break;
     case SU_KIN: Own.kin = su_to(Own.kin, s, 0, 1); break;
     case SU_KCH: Own.kch = su_to(Own.kch, s, 0, 16); break;
@@ -98,6 +100,7 @@ static void menu_enc(int e, int d)
 {
     int n; const uint8_t *l = su_list(&n);
     if (menu_ == 3) return;
+    if (menu_ == 4) { if (e == K_1 || e == K_SELECT || e == K_PRESETS) fd_turn(0, d); else if (e >= K_2 && e <= K_4) fd_turn(e - K_1, d); return; }
     if (e == K_1 || e == K_SELECT || e == K_PRESETS) { int i = su_at() + (d > 0 ? 1 : -1); su_cols = 0; row_ = l[i < 0 ? 0 : i >= n ? n - 1 : i]; }
     else if (e == K_2) row_set(d);
 }
@@ -112,15 +115,31 @@ static const char *su_midi(uint32_t m)                         /* "C4 ON CH1" */
     su_s(" CH"); su_i((st & 15) + 1);
     return su_b;
 }
+static void faders_view(void)                                  /* the links, eight in sight: a CC, what it sets, where the fader is */
+{
+    int i, top = fd_at - 4; top = top < 0 ? 0 : top > FD_N - 8 ? FD_N - 8 : top;
+    for (i = 0; i < 8; i++) {
+        const int k = top + i, y = 12 + 11 * i, on = k == fd_at; const uint8_t v = fd_v[k];
+        if (on) fill(0, y - 1, 116, 9, SU_SEL);
+        su_n = 0; if (fd_cc[k] == FD_NONE) su_s("-"); else su_i(fd_cc[k]); text(su_b, 2, y, on ? 0 : 1); text(fd_name(fd_to[k]), 23, y, on ? 0 : fd_to[k] ? 1 : 2);
+        if (v) { su_n = 0; su_i(v - 1); text(su_b, 114 - tw(su_b), y, on ? 0 : 2); }
+    }
+    for (i = 11; i < 98; i += 2) px(118, i, 3);
+    fill(118, 11 + 57 * top / (FD_N - 8), 2, 29, 2);
+    su_n = 0; su_s("FROM "); su_s(fd_whose()); text(su_b, 2, 100, 2);
+    if (fd_last() >= 0) { su_n = 0; su_s("CC"); su_i(fd_last()); text(su_b, 118 - tw(su_b), 100, 1); }
+    text("SAVE + FADER: LEARN", 2, 112, 2);
+}
 static void menu_view(void)
 {
     static char o_[4][8]; int n, i, k; const uint8_t *l = su_list(&n); const char *v;
 #ifdef SU_HEAD
     SU_HEAD; fill(0, 109, 120, 1, 1);
 #else
-    if (msg_t > 0) SU_INV(msg); else text(menu_ == 3 ? "MONITOR" : menu_ == 2 ? "MIDI + CROW" : "SETTINGS", 1, 1, 1);
+    if (msg_t > 0) SU_INV(msg); else text(menu_ == 3 ? "MONITOR" : menu_ == 4 ? "FADERS" : menu_ == 2 ? "MIDI + CROW" : "SETTINGS", 1, 1, 1);
     fill(0, 9, 120, 1, 1); fill(0, 109, 120, 1, 1);
 #endif
+    if (menu_ == 4) { faders_view(); return; }
     if (menu_ == 3) {
         text("MIDI IN", 2, 14, 2); text(su_midi(mon_min), 2, 24, 1);
 #ifndef SU_NO_MIDI_OUT

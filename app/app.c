@@ -110,6 +110,29 @@ static void app_boot_cores(void) {}
 static void app_boot_start(void) {}
 static void app_boot_shown(void) {}
 static void app_loop_start(uint32_t ms) { (void)ms; }
+/* the ports 1-4 of src/host.c, as Soft Wax's sw_devs: a device is put back at the port it had, by its VID:PID (kept as a byte, fe_pt_.id); a new one keeps the port it got */
+static uint8_t fea_hash(uint32_t id) { const uint32_t h = (id * 2654435761u) >> 24; return (uint8_t)(h ? h : 1u); }
+static void fea_ports(void)
+{
+    uint32_t p, q, s;
+    for (p = 0; p < UH_DEVS; p++) {
+        char b[9];
+        uint8_t h;
+        s = uh.on ? uh_port_slot(p) : UH_DEVS;
+        fe_host_port((int)p, "");
+        if (s == UH_DEVS || !uh_mid[p]) continue;
+        h = fea_hash(uh_mid[p]);
+        if (h != fe_pt_.id[p]) {
+            for (q = 0; q < UH_DEVS && !(q != p && fe_pt_.id[q] == h); q++) {}
+            if (q < UH_DEVS && !(uh_mid[q] && uh_port_slot(q) != UH_DEVS && fea_hash(uh_mid[q]) == fe_pt_.id[q])) { uh_port_swap(p, q); return; }   /* (the rest at the next look) */
+            fe_pt_.id[p] = h;
+        }
+        if (uh_d[s].cdc) continue;                      /* (crow: not MIDI) */
+        b[0] = 0;
+        if (uh_d[s].name[0]) (void)uh_name8(b, uh_d[s].name);
+        fe_host_port((int)p, b[0] ? b : "MIDI");
+    }
+}
 /* what the host found, for the screen (src/host.c): each MIDI device by name, a crow, or why there is nothing */
 static void fea_usb(void)
 {
@@ -124,7 +147,7 @@ static void fea_usb(void)
     }
     fe_host_is(n, uh_crow != 0, (int)why);
 }
-static void app_usb_host(void) { uh.want = fe_host_wants; fe_host_on = uh.on; uh.msg = 0; fea_usb(); }
+static void app_usb_host(void) { fea_ports(); uh.want = fe_host_wants; fe_host_on = uh.on; uh.msg = 0; fea_usb(); }
 static void app_usb_retried(uint32_t ms) { (void)ms; }
 static void app_usb_audio_switched(void) {}
 static void app_master(uint32_t k10) { fea_master = k10; pn.master = (uint16_t)k10; }
@@ -211,6 +234,7 @@ static void fea_midi_in(void)                           /* clock, Start, Continu
         if (st == 0xF8u) fe_tape_pulse_in(midi_in_ms[at]);
         else if (st == 0xFAu || st == 0xFBu) fe_tape_start_in(st == 0xFAu);
         else if (st == 0xFCu) fe_tape_stop_in();
+        if ((st & 0xF0u) == 0xB0u) fe_fd_heard(midi_in_source[at] == 2u ? fe_FD_TRS : uh.on ? (int)(midi_in_q[at] >> 4 & 7u) : 0, (int)(midi_in_q[at] >> 16 & 0x7Fu), (int)(midi_in_q[at] >> 24 & 0x7Fu));
         if (st >= 0x80u && st < 0xFEu && st != 0xF8u) fe_mon_min = st | (midi_in_q[at] >> 16 & 0x7Fu) << 8 | (midi_in_q[at] >> 24 & 0x7Fu) << 16;
         RING_PUBLISH();
     }

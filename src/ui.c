@@ -112,6 +112,13 @@ static const char *waits(void)                                 /* what waits for
 
 static void head(void);
 static const char *kp_foot(void); static int kp_calm(void);
+/* what a fader sets (faders.c). FIXED: only add to the end. ERASE is not on one until you put it there: it decides what is lost */
+enum { TO_OFF, TO_IN, TO_MON, TO_TONE, TO_ATK, TO_DEC, TO_SPEED, TO_ERASE, TO_BPM, FD_TOP };
+static const uint8_t FD_0[16] = {TO_IN, TO_MON, TO_TONE, TO_ATK, TO_DEC, TO_SPEED};
+static const char *fd_name(int to); static void fd_set(int to, int v);   /* ui.c's */
+#include "host.c"
+#include "faders.c"
+static uint8_t fd_knob;                                        /* what a knob set last, for a fader to learn */
 #include "menu.c"
 
 /* ---- the panel ---- */
@@ -122,13 +129,15 @@ static const char *kp_foot(void); static int kp_calm(void);
 #define KP_POOL FE_POOL
 static void kp_say(const char *s) { say_(s); }
 #include "keep.c"
-enum { KP_SET = 1, KP_PLACE, KP_OWN };
+enum { KP_SET = 1, KP_PLACE, KP_OWN, KP_PORTS, KP_FADERS };
 static void kp_i32(int32_t v) { int i; for (i = 0; i < 4; i++) kp_b((int)((uint32_t)v >> 8 * i & 255u)); }
 static void kp_out(void)
 {
     uint32_t a; int i;
     a = kp_part(KP_SET); kp_b(S.bpm); kp_b(S.snap); kp_b(S.in); kp_b(S.mon); kp_b(S.mark); kp_b(S.early); kp_b(Vo.tone); kp_b(Vo.atk); kp_b(Vo.dec); kp_b(ui_ink); kp_b(ui_day); kp_b(keys_tape); kp_b(S.bars); kp_b(S.cin); kp_b(S.click); kp_end(a);
     { uint8_t b[OWN_N]; own_out(b); a = kp_part(KP_OWN); for (i = 0; i < (int)OWN_N; i++) kp_b(b[i]); kp_end(a); }
+    a = kp_part(KP_PORTS); for (i = 0; i < HOST_PORTS; i++) kp_b(pt_.id[i]); kp_end(a);
+    { uint8_t b[FD_KEPT]; fd_out(b); a = kp_part(KP_FADERS); for (i = 0; i < FD_KEPT; i++) kp_b(b[i]); kp_end(a); }
     a = kp_part(KP_PLACE); for (i = 0; i < NPLACE; i++) if (S.p[i].set) { kp_b(i); kp_i32(S.p[i].a); kp_i32(S.p[i].b); kp_b(S.p[i].semi + 24); kp_b(S.p[i].rev); } kp_end(a);
 }
 static int32_t kp_time(const uint8_t *d) { const uint32_t v = kp_r32(d); return v > (uint32_t)TAPE_END ? TAPE_END : (int32_t)v; }
@@ -141,6 +150,8 @@ static void kp_in(int tag, const uint8_t *d, uint32_t n)
         if (n >= 15u) { S.bars = (uint8_t)lim_(d[12], 0, 32); S.cin = (uint8_t)lim_(d[13], 0, 2); S.click = (uint8_t)lim_(d[14], 0, CLICK_ALL); }
     }
     if (tag == KP_OWN) own_in(d, n);
+    if (tag == KP_PORTS && n >= HOST_PORTS) { int i; for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = d[i]; }
+    if (tag == KP_FADERS) fd_in(d, (int)n);
     if (tag == KP_PLACE) for (; n >= 11u; n -= 11u, d += 11) {
         place_t *p = &S.p[d[0] % NPLACE]; p->a = kp_time(d + 1); p->b = kp_time(d + 5); if (p->b < p->a) p->b = p->a; p->semi = (int8_t)(lim_(d[9], 0, 48) - 24); p->rev = d[10] & 1; p->set = 1; }
 }
@@ -151,7 +162,7 @@ void ui_boot(void)
     ld_at = ld_rip = ld_quiet = ld_cov = ld_drift = fish_ = 0; went_ = T.went; ld_stars = 4; for (i = 0; i < 4; i++) { knob_t[i] = 0; gate_[i].sec = -1; }
     for (i = 0; i < 8; i++) drop_[i].r = 0;
     for (i = 0; i < 27; i++) held_[i] = 0;
-    boot_t = .001f; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1; own_boot(); alone_ = 0; rest_ = 0;
+    boot_t = .001f; about_n = 0; octu_ = help_ = 0; hk_ = hb_ = 0; menu_ = row_ = home_on = about_back = 0; save_used = 1; own_boot(); alone_ = 0; rest_ = 0; fd_boot(); fd_knob = 0; for (i = 0; i < HOST_PORTS; i++) pt_.id[i] = 0;
     (void)kp_open();
 }
 void ui_power(int l) { if (!l && ui_batt > 0) say_("BATTERY LOW"); ui_batt = (int8_t)l; }   /* the host's: bars 0-3, 4 on USB, -1 not known */
@@ -230,6 +241,23 @@ void ui_btn(int b, int down)
     default: break;
     }
 }
+/* the faders (faders.c): what each number sets */
+static const char *fd_name(int to) { static const char *const N[FD_TOP] = {"OFF", "IN LEVEL", "MONITOR", "KEYS TONE", "KEYS ATTACK", "KEYS DECAY", "SPEED", "ERASE", "BPM"}; return N[to >= 0 && to < FD_TOP ? to : 0]; }
+static void fd_set(int to, int v)
+{
+    const int pc = (v * 100 + 63) / 127;
+    switch (to) {
+    case TO_IN: tape_cmd(C_IN, pc); break;
+    case TO_MON: tape_cmd(C_MON, pc); break;
+    case TO_TONE: Vo.tone = (uint8_t)pc; break;
+    case TO_ATK: Vo.atk = (uint8_t)pc; break;
+    case TO_DEC: Vo.dec = (uint8_t)pc; break;
+    case TO_SPEED: { const int s = (v * 48 + 64) / 128 - 24; if (s != S.semi) tape_cmd(C_SEMI, s); break; }   /* its middle is normal speed */
+    case TO_ERASE: tape_cmd(C_ERASE, pc); break;
+    case TO_BPM: tape_cmd(C_BPM, 30 + (v * 210 + 63) / 127); break;
+    default: break;
+    }
+}
 static int step_(int v, int d) { return lim_(v + 2 * d * ui_spin, 0, 100); }   /* (a fast turn goes further) */
 void ui_enc(int e, int d)
 {
@@ -248,6 +276,7 @@ void ui_enc(int e, int d)
     if (page == PG_ABOUT) { if (!k) about_n = about_to(about_n, d); else if (k == 1 && about_n == 3) host_turn(d > 0 ? 1 : -1); return; }   /* right: the manual, then the mark; left: back */
     knob_t[k] = 0.9f;
     if (save_on && page == PG_TAPE && k < 2) { knob_t[k] = 0; if (T.loop) say_(k ? "LOOP END" : "LOOP START"); tape_cmd(k ? C_LB : C_LA, S.snap ? d : lim_(d * ui_spin, -32, 32)); return; }   /* the loop that plays */
+    { static const uint8_t TA[4] = {TO_SPEED, TO_ERASE, TO_IN, TO_MON}; const int t = page == PG_TAPE ? TA[k] : page == PG_VOICE && k ? TO_TONE + k - 1 : page == PG_CLOCK && !k ? TO_BPM : 0; if (t) fd_knob = (uint8_t)t; }
     switch (page * 4 + k) {
     case PG_TAPE * 4: tape_cmd(C_SEMI, S.semi + d); break;
     case PG_TAPE * 4 + 1: tape_cmd(C_ERASE, lim_(S.erase + 2 * d, 0, 100));   /* (never faster than your hand: it decides what is lost) */ break;
@@ -281,7 +310,7 @@ static void head(void)                                         /* what it is doi
     else if (T.rec) { static char b[8] = "REC"; b[3] = T.left ? ' ' : 0; if (T.left) *n_(b + 4, T.left, 1) = 0; inv(b, 1, 1, 7); }
     else if (T.marking) text("LOOP FROM", 1, 1, 1);
     else if (T.link == LINK_ASKING) text("ASKING W/", 1, 1, 1);
-    else text(menu_ == 3 ? "MONITOR" : menu_ ? "SETTINGS" : "FERRIC", 1, 1, 1);
+    else text(menu_ == 3 ? "MONITOR" : menu_ == 4 ? "FADERS" : menu_ ? "SETTINGS" : "FERRIC", 1, 1, 1);
     if (T.rolling) for (k = 0; k < 4; k++) { const int back = T.rolling && tape_rate() < 0; fill(x - 7 + (back ? 3 - k : k), 1 + k, 1, 7 - 2 * k, 1); }
     text(t, x, 1, T.link == LINK_TAPE ? 1 : 2);
     fill(0, 9, 120, 1, 1);
@@ -429,6 +458,7 @@ void ui_draw(void)
     if (host_on) hw_.crow = crow_here != 0;
     { const char *q = host_news(host_on); if (q) say_(q); }                /* the USB port, as a host: what came or went */
     if (about_n == 3 && !host_on) about_n = 0;
+    { const int f = fd_frame(save_on, menu_ == 4, fd_knob); if (f != FD_NOTHING) { say_(fd_say); if (f != FD_MOVED) save_used = 1; } }
     if (octu_ && octu_t < 9.f) octu_t += dt;
     if (home_on && (hold_t += dt) >= .4f) { home_on = 0; if (page == PG_ABOUT) page = PG_TAPE; su_hold(); }
     alone_ = menu_ || save_on || home_on || octu_ || boot_t > 0 ? 0 : alone_ + dt;

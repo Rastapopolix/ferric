@@ -79,6 +79,16 @@ int main(void)
       fe_menu_ = 3; run(80); { FILE *f = fopen("build/usb-3.raw", "wb"); fwrite(fe_fb, 1, 14400, f); fclose(f); } fe_menu_ = 2; fe_row_ = fe_SU_HOST; run(80); { FILE *f = fopen("build/usb-4.raw", "wb"); fwrite(fe_fb, 1, 14400, f); fclose(f); } fe_menu_ = 0; uh_crow = 1; app_usb_host(); ok("  a crow beside it", !strcmp(fe_host_words(), "CROW, EP-40 RIDDIM"));
       uh_d[0].addr = 0; uh_crow = 0; uh_dg.res[0][0] = 0; app_usb_host(); run(80); ok("  gone, and what is left has no MIDI", !strcmp(fe_host_words(), "NOT A MIDI DEVICE"));
       memset(&uh_dg, 0, sizeof uh_dg); fe_host_wants = 0; uh.on = 0; app_usb_host(); run(80); ok("  off: ABOUT without it", fe_about_n == 0); fe_page = pg; uh_crow = crow; run(80); }
+    /* a hub with a crow, a USB to MIDI cable, a Rytm and a Digitone (Theo's), and then a 16n */
+    { static const char *const N[4] = {"CROW", "DOREMIDI", "ANALOG RYTM", "DIGITONE"}; static const uint32_t USBID[4] = {0x04835740u, 0x19990001u, 0x19350006u, 0x1935000Eu}; unsigned k; const unsigned pg = fe_page;
+      fe_host_wants = 1; uh.on = 1; for (k = 0; k < 4; k++) { uh_d[k].addr = (uint8_t)(k + 1); uh_d[k].id = uh_mid[k] = USBID[k]; uh_d[k].lp = (uint8_t)k; uh_d[k].cdc = !k; strcpy(uh_d[k].name, N[k]); } uh_crow = 1; app_usb_host(); run(80);
+      ok("four on a hub: three to hear from, and crow", !fe_pt_.name[0][0] && !strcmp(fe_pt_.name[1], "DOREMIDI") && !strcmp(fe_pt_.name[2], "RYTM") && !strcmp(fe_pt_.name[3], "DIGITONE") && !strcmp(fe_host_words(), "CROW, 3 DEVICES"));
+      uh_d[3].addr = 4; uh_d[3].lp = 0; uh_mid[0] = USBID[3]; uh_d[0].lp = 3; uh_mid[3] = USBID[0]; for (k = 0; k < 6; k++) app_usb_host(); ok("  back in another place: its own port again", !strcmp(fe_pt_.name[3], "DIGITONE") && !fe_pt_.name[0][0]);
+      /* the faders */
+      #define CC_(from, c, v) midi_enqueue(0x0Bu | (unsigned)(from) << 4 | 0xB000u | (unsigned)(c) << 16 | (unsigned)(v) << 24, (from) == 9 ? 2u : 1u), audio(10), app_frame(fm1_ms += 40)
+      CC_(2, 35, 127); ok("a 16n's CC 35 on the hub: the keys' ATTACK", fe_Vo.atk == 100); CC_(9, 34, 0); ok("  by TRS too", !fe_Vo.tone); CC_(3, 99, 1); CC_(3, 38, 90); ok("  an NRPN's CC 38 is no fader", !fe_fd_v[6]); CC_(2, 38, 90); ok("  ERASE is on none of them", !fe_S.erase);
+      CC_(2, 32, 0); run(200); ok("  IN LEVEL", !fe_S.in); fe_menu_ = fe_rest_ = 0; fe_page = fe_PG_VOICE; enc(3, 1); hold(ID[SAVE_]); CC_(2, 70, 10); CC_(2, 70, 11); ok("SAVE held, a knob turned, a fader moved: learnt", !strcmp(fe_msg, "LEARNT CC70")); let(ID[SAVE_]); ok("  and SAVE let go keeps nothing", !fe_kp_due); CC_(2, 70, 127); ok("  it moves that", fe_Vo.tone == 100);
+      for (k = 0; k < 4; k++) uh_d[k].addr = 0; uh_crow = 0; fe_host_wants = 0; uh.on = 0; app_usb_host(); run(80); fe_page = pg; run(2000); }
     app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
     i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
     app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
