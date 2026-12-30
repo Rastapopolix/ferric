@@ -89,6 +89,29 @@ int main(void)
         sprintf(t, "  and again, loop_scale counting from %s: Ferric knows what W/ made of it (%.2f s)", m ? "the first length" : "the last", W.b - W.a); ok(t, near_((T.b - T.a) / (double)SEC, W.b - W.a, .003));
     }
     fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_ALONG, 1); c(C_ALONG, 1); ms(100); ok("along, no loop: a second a click", near_(W.at, at(), .01) && W.at > 22.5 && W.at < 23.2);
+    /* a recording's length: 120 BPM, a bar is 2 s */
+    fresh(); W.at = 30; c(C_BARS, 2); c(C_REC, 0); while (!T.rec) ms(1); { double a0 = at(); ms(3950); i = T.rec && W.rec && T.left == 1; ms(100); ok("REC 2 bars, from a stop: on for four seconds", i && !T.rec && !W.rec && T.say == SAY_DONE); ok("  and the tape rolls on", T.rolling && W.play && near_(at(), a0 + 4.05, .05)); }
+    ms(500); c(C_REC, 0); ms(100); i = !T.rec; while (!T.rec) ms(1); ms(3950); m = T.rec; ms(100); ok("  again, rolling: from the bar, for two", i && m && !W.rec);
+    c(C_REC, 0); while (!T.rec) ms(1); ms(500); c(C_REC, 0); c(C_REC, 0); ms(30); ok("  REC twice ends it early", !W.rec); ms(6000); ok("  and nothing begins later", !W.rec && !T.rec && T.rolling);
+    c(C_REC, 0); while (!T.rec) ms(1); ms(3000); c(C_REC, 0); ok("  OUT asked for in its last bar", T.wait == C_REC); ms(5000); ok("  it ends, and doesn't begin again", !W.rec && !T.rec);
+    { int j, bad_ = 0; for (j = 0; j < 40; j++) { while (T.rec || T.wait) ms(1); c(C_REC, 0); while (!T.rec) ms(1); ms(3980 + j); tape_cmd(C_REC, 0); tape_cmd(C_REC, 0); ms(2300); bad_ += j < 15 && (T.rec || W.rec); if (T.rec) { c(C_REC, 0); c(C_REC, 0); ms(50); } } ok("  REC pressed as it ends: never a new one", !bad_); }
+    fresh(); c(C_SNAP, 0); c(C_BARS, 1); c(C_PLAY, 0); ms(1700); c(C_REC, 0); ms(1900); i = T.rec; ms(200); ok("  SNAP off: as long, from where it began", i && !T.rec && !W.rec);
+    /* the count-in */
+    fresh(); W.at = 10; c(C_CIN, 1); c(C_REC, 0); while (!T.count) ms(1); m = T.tick; ms(1900); ok("COUNT: a bar of four clicks, the tape still, nothing recorded", T.count == 1 && (uint8_t)(T.tick - m) == 3 && !W.play && !W.rec && !count("record(1)")); ms(200); ok("  then it rolls and records", W.play && W.rec && T.rec && near_(W.at, at(), .02));
+    c(C_PLAY, 0); c(C_PLAY, 0); ms(100); c(C_REC, 0); ms(600); c(C_REC, 0); ms(4000); ok("  REC again: never mind", !T.count && !W.rec && !W.play); c(C_REC, 0); ms(600); c(C_PLAY, 0); ms(4000); ok("  or PLAY", !T.count && !W.rec && !W.play); c(C_REC, 0); ms(600); c(C_STOP, 0); ms(4000); ok("  or STOP", !W.rec && !W.play);
+    c(C_CIN, 2); c(C_REC, 0); ms(3900); i = !T.rec; ms(200); ok("  two bars", i && W.rec);
+    /* PUNCH */
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(3000); c(C_MARK, 0); ms(1000); c(C_PUNCH, 1); c(C_REC, 0); ms(500); ok("PUNCH: REC waits for the loop's start", T.armed && !W.rec && !T.rec); while (T.armed) ms(1); ms(20); ok("  in there", W.rec && near_(at(), T.a / (double)SEC, .05)); ms(2900); i = W.rec; ms(150); ok("  out as it comes round, and the loop plays on", i && !W.rec && !T.rec && W.play && W.loop && T.loop); ms(7000); ok("  once only", !W.rec && count("w.record(1)") == 1);
+    c(C_REC, 0); c(C_REC, 0); ms(7000); ok("  REC while it waits: never mind", !T.armed && !W.rec);
+    c(C_REC, 0); while (!T.rec) ms(1); ms(300); c(C_MARK, 0); ms(50); ok("  the loop taken off meanwhile: it ends", !W.rec && !T.rec); c(C_REC, 0); ok("  no loop: it says so, and nothing records", T.say == SAY_NO_LOOP && !T.armed && !T.rec);
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(3000); c(C_MARK, 0); ms(1000); c(C_PLAY, 0); ms(100); c(C_PUNCH, 1); c(C_CIN, 1); c(C_REC, 0); ms(1900); i = !W.play; ms(250); ok("  stopped, with a count: it goes to the loop's start first", i && W.rec && near_(W.at, W.a, .2) && !W.unknown); ms(3200); ok("  and ends at its end", !W.rec && W.play);
+    ok("  never a jump while it records", W.ii_most <= 16);
+    /* the click */
+    fresh(); c(C_CLICK, CLICK_PLAY); c(C_PLAY, 0); while (!T.rolling) ms(1); ms(100); m = T.tick; ms(4000); ok("CLICK: four a bar", (uint8_t)(T.tick - m) == 8); c(C_REC, 0); while (!T.rec) ms(1); m = T.tick; ms(3000); ok("  PLAY: none while it records", T.tick == m); c(C_CLICK, CLICK_ALL); m = T.tick; ms(4000); ok("  ALL: then too", (uint8_t)(T.tick - m) == 8);
+    /* minutes */
+    fresh(); W.at = 170; c(C_PLAY, 0); ms(1500); { double a0 = at(); for (i = 0; i < 2; i++) tape_cmd(C_WIND, -1); ms(300); ok("SAVE and PRESETS: a minute a click, two are two", near_(at(), a0 - 119.7, .05) && near_(W.at, at(), .03)); } tape_cmd(C_WIND, -21); ms(300); ok("  no further than the start", at() < .5 && W.at < .5); c(C_REC, 0); while (!T.rec) ms(1); c(C_WIND, 1); ms(200); ok("  it ends a recording first", !W.rec && !T.rec && W.at > 60);
+    c(C_WIND, 0); T.at = TAPE_END - 30 * SEC; c(C_WIND, 180); ok("  nor than the end", T.at <= TAPE_END && T.at >= TAPE_END - SEC);
+    fresh(); W.at = 100; c(C_PLAY, 0); ms(1500); c(C_PLAY, 0); c(C_PLAY, 0); ms(300); { double a0 = at(); for (i = 0; i < 5; i++) tape_cmd(C_ALONG, -7); ms(300); ok("  PRESETS alone, fast: no click is lost", near_(at(), a0 - 35, .05) && near_(W.at, at(), .03)); }
     fresh(); W.at = 40; c(C_PLAY, 0); ms(3000); c(C_ZERO, 0); ms(500); ok("to the start, rolling: at once, though SNAP is on, and it rolls on", T.rolling && W.play && W.at < .7 && near_(W.at, at(), .02));
     c(C_PLAY, 0); ms(2100); W.at = 50; ms(1200); c(C_ZERO, 0); ms(300); ok("  stopped: it stays stopped, at zero", !T.rolling && !W.play && W.at == 0 && T.at == 0);
     fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); c(C_REC, 0); ms(300); i = W.rec && W.loop; c(C_ZERO, 0); ms(300); ok("  out of a loop, and the recording ends before the jump", i && !W.rec && !T.rec && !W.loop && !T.loop && W.at < .5 && T.say == SAY_REC_ENDS && !W.unknown);
