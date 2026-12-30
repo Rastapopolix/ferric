@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The settings: Ferric's own rows, for setup.c's list. SAVE tapped keeps them, with the places. PLAY, REC, SEQ and the keys work the tape meanwhile, and the
  * header stays: its time, and REC. No crow's clock or notes here, so no second list: crow is there for W/. Part of ui.c's unit. */
-static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_HOST, SU_MARK, SU_EARLY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_MON, SU_ABOUT}, SU_B[1] = {SU_HOST};
+static const uint8_t SU_A[] = {SU_COLOR, SU_DAY, SU_HOST, SU_MARK, SU_EARLY, SU_ACCEL, SU_LIGHTS, SU_DARK, SU_IDLE, SU_BATT, SU_FADERS, SU_MON, SU_ABOUT}, SU_B[1] = {SU_HOST};
 #define SU_NB 1
 #define SU_COLORS "THE SCREEN'S INK, OR A MOSAIC: FOUR, FOR THE KNOBS, THE PLACES AND THE TAPE. ALSO SAVE + OCT+."
 #define SU_SHEET ink_sheet()
