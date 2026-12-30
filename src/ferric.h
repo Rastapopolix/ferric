@@ -21,8 +21,10 @@ typedef struct {                                               /* what is yours:
     int8_t semi;                                               /* SPEED: semitones from normal, -24 .. 24 */
     uint8_t rev, erase, in, mon;                               /* 0 .. 100. ERASE 0 keeps what is there, 100 replaces it */
     uint8_t mark, early;                                       /* MARK_*; early: ms a live mark is sent ahead of the beat */
+    uint8_t bars, cin, click, punch;                           /* a recording's length, 0 by hand; the count-in's bars, 0..2; CLICK_*; 1: only from the loop's start to its end */
     place_t p[NPLACE];
 } set_t;
+enum { CLICK_OFF, CLICK_PLAY, CLICK_ALL };                     /* never; while it rolls but not while it records (W/ may hear it); always */
 typedef struct {                                               /* the engine's, for the screen to read */
     uint8_t link, rolling, rec, loop, marking, brake;          /* marking: a loop's start is set, its end not yet */
     uint8_t wait;                                              /* a move waits for the bar (its command's number) */
@@ -30,13 +32,17 @@ typedef struct {                                               /* the engine's, 
     int8_t place;                                              /* the place last gone to, -1 none */
     uint8_t went;                                              /* counts the goings: SHORE's fish */
     int32_t at, a, b;                                          /* the head; the loop */
+    uint8_t count, armed, left;                                /* beats till the recording begins; it begins at the loop's start; bars left of it, 0 by hand */
+    uint8_t tick, strong;                                      /* counts the clicks, for synth.c; this one is the bar's first */
     uint8_t say; uint32_t said;                                /* a word for the screen, and how many there have been */
 } live_t;
-enum { SAY_NONE, SAY_NO_CROW, SAY_NO_TAPE, SAY_REC_ENDS, SAY_EMPTY, SAY_SHORT, SAY_NO_LOOP };
+enum { SAY_NONE, SAY_NO_CROW, SAY_NO_TAPE, SAY_REC_ENDS, SAY_EMPTY, SAY_SHORT, SAY_NO_LOOP, SAY_REC_ON, SAY_DONE };
 enum { C_NONE, C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_BRAKE, C_GO, C_KEEP, C_ALONG, C_SEMI, C_ERASE, C_IN, C_MON, C_BPM, C_SNAP, C_HOW, C_EARLY, C_UNDO,
-       C_PA, C_PB, C_PS, C_PR, C_STOP, C_ZERO, C_COUNT };
+       C_PA, C_PB, C_PS, C_PR, C_LA, C_LB, C_STOP, C_ZERO, C_WIND, C_BARS, C_CIN, C_CLICK, C_PUNCH, C_COUNT };
 /* C_STOP: at once, whatever SNAP says. C_ZERO: to the start of the tape, at once too; it rolls on if it rolled. C_BRAKE: held 1, let go 0; C_GO, C_KEEP: the place; C_ALONG: a loop's length each, or a second; C_SEMI .. C_EARLY: the value.
- * C_PA .. C_PR change a place that is kept, not the tape: its start and end (10 ms each), speed, direction; TO(place, by) */
+ * C_PA .. C_PR change a place that is kept, not the tape: its start and end (10 ms each), speed, direction; TO(place, by).
+ * C_WIND: minutes along the tape, out of any loop. C_BARS .. C_PUNCH: the value.
+ * C_LA, C_LB move the start and end of the loop that plays: a beat each with SNAP, else 10 ms */
 #define TO(k, d) ((k) * 256 + (d) + 128)
 extern set_t S;
 extern volatile live_t T;
@@ -66,6 +72,7 @@ void wire_again(int other);                                    /* make it ready 
 void wire_ask(int what), wire_speed(int32_t milli), wire_level(int which, int pc), wire_play(int on);
 void wire_rec(int on), wire_alive(void);                       /* alive: while recording, or crow stops W/ by itself */
 void wire_start(void), wire_end(void), wire_loop(int on), wire_scale(int by), wire_next(int d), wire_seek(int32_t tu);
+void wire_trim(int32_t a, int32_t b, int32_t at);              /* the loop's new ends, and the head back to where it was */
 void wire_place(int32_t a, int32_t b, int rec);                /* a loop from its ends; b <= a: only go there */
 int wire_wants(void);
 uint32_t wire_take(uint8_t *b, uint32_t max);

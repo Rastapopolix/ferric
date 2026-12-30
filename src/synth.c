@@ -17,6 +17,7 @@ voice_t Vo;
 static vox_t vx_[NVOX]; static uint32_t vnext;
 static float SRr = 44100.f, sine[1025] FE_POOL, hz[128] FE_POOL;
 static volatile uint8_t kq[16]; static volatile uint32_t kw, kr;
+static uint8_t tick_; static float ck_a, ck_p, ck_d;             /* the click (tape.c says when) */
 
 void syn_boot(float sr)
 {
@@ -29,7 +30,7 @@ void syn_boot(float sr)
     }
     for (i = 0; i < 128u; i++) { float f = R[i % 12u]; for (k = 0; k < i / 12u; k++) f *= 2.f; hz[i] = f; }
     for (i = 0; i < NVOX; i++) vx_[i].a = 0;
-    kw = kr = vnext = 0; Vo.tone = 35; Vo.atk = 10; Vo.dec = 60;
+    ck_a = ck_p = ck_d = 0; tick_ = T.tick; kw = kr = vnext = 0; Vo.tone = 35; Vo.atk = 10; Vo.dec = 60;
 }
 static inline float sn(float p)
 {
@@ -54,8 +55,10 @@ FE_HOT void syn_run(float *out, uint32_t n)
     const float d = 1.f - (float)Vo.dec * 0.01f, slow = 1.f - (0.15f + 9.f * d * d) / SRr, off = 1.f - 5.f / SRr;
     uint32_t i, k;
     while (kr != kw) { const uint8_t e = kq[kr & 15u]; FE_PUBLISH(); kr++; if (e & 128u) strike(e & 127u); else for (k = 0; k < NVOX; k++) if (vx_[k].midi == e) vx_[k].held = 0; }
+    if (T.tick != tick_) { tick_ = T.tick; ck_a = T.strong ? 0.5f : 0.3f; ck_p = 0; ck_d = (T.strong ? 1760.f : 1175.f) / SRr; }
     for (i = 0; i < n; i++) {
         float s = 0;
+        if (ck_a > 0.0005f) { s = sn(ck_p) * ck_a; ck_p += ck_d; if (ck_p >= 1.f) ck_p -= 1.f; ck_a *= 1.f - 140.f / SRr; }
         for (k = 0; k < NVOX; k++) {
             vox_t *o = &vx_[k];
             if (o->a < 0.0002f) { o->a = 0; continue; }

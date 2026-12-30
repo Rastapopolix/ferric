@@ -1,0 +1,183 @@
+diff --git a/firmware/src/usb_host.c b/firmware/src/usb_host.c
+index a88e0d22..a3a155a0 100644
+--- a/firmware/src/usb_host.c
++++ b/firmware/src/usb_host.c
+@@ -163,6 +163,7 @@ enum { UH_CROW = 1 };                                   /* (a grid, monome's pro
+ #endif
+ static uint32_t uh_mid[UH_DEVS];                        /* each port's device (VID:PID, 0 none): the settings' */
+ static uint8_t uh_txb[UH_DEVS][64] __attribute__((aligned(4))), uh_rxb[UH_DEVS][68] __attribute__((aligned(4)));
++static uint8_t uh_had;                                  /* a device was found since the bus was last scanned */
+ static uint8_t uh_cur = 0xFFu, uh_rr;                   /* the slot FADDR is set for (0xFF none); the next IN to ask */
+ static volatile uint8_t uh_lock, uh_locked;             /* main loop: wants the SIE; TIMER5: nothing under way */
+ #ifndef UH_LOCK_WAIT
+@@ -471,6 +472,7 @@ static uint32_t uh_dev_add(uint8_t addr, uint8_t at, const uh_midi_t *m, uint32_
+     for (s = 0; s < UH_DEVS && !d; s++)
+         if (!uh_d[s].addr) d = &uh_d[s];
+     if (!d) return 0;
++    uh_had = 1;
+     for (k = 0; k < 3u && p == UH_DEVS; k++)
+         for (s = 0; s < UH_DEVS && p == UH_DEVS; s++)
+             if (uh_port_slot(s) == UH_DEVS && (k == 0u ? id && uh_mid[s] == id : k == 1u ? !uh_mid[s] : 1)) p = s;
+@@ -720,6 +722,30 @@ static int uh_hub_port_probe(uint8_t h, uint8_t p, uint32_t st, uh_midi_t *m)
+     return r;
+ }
+ 
++#if UH_MULTI
++static struct { uint8_t n; uint32_t at; } uh_rt[UH_HUBS][UH_HUB_PORTS];   /* probes of a port tried again, and when it was last probed */
++static uint8_t uh_hub_bad[UH_HUBS];                     /* status reads in a row that got no answer */
++/* A port with something still plugged in and nothing running from it, though its hub reports no change: its probe
++ * failed, or its device was given up on (uh_dev_reap). Is it due another try? After 1, 2, 4, 8, then every 15 s, as a
++ * probe can hold the main loop. A serial device that was not taken gets three (crow, whose name did not come through);
++ * what was read well and is no use here (a stick, low speed, a hub too deep) none */
++static int uh_port_due(uint8_t h, uint8_t p, uint32_t now)
++{
++    uint32_t s, n = uh_rt[h][p - 1u].n, free = 0, r = uh_dg.res[h][p - 1u];
++    for (s = 0; s < UH_DEVS; s++) {
++        if (!uh_d[s].addr) free = 1;
++        else if (uh_d[s].at == ((h + 1u) << 4 | p)) { uh_rt[h][p - 1u].n = 0; return 0; }
++    }
++    if (!free || r == UH_R_LOW || r == UH_R_HUB || r == UH_R_DEEP) return 0;
++#if UH_CDC
++    if (r == UH_R_NOMIDI && (uh_dg.cls[h][p - 1u] != 2u || uh_crow || n >= 3u)) return 0;
++#else
++    if (r == UH_R_NOMIDI) return 0;
++#endif
++    return now - uh_rt[h][p - 1u].at >= (n < 4u ? 1000u << n : 15000u);
++}
++#endif
++
+ /* Read and acknowledge connection changes, including disconnects and unsupported devices. An unresponsive
+  * hub is left alone (with the hub behind it) until root unplug/replug, rather than repeating a blocking control
+  * timeout forever. */
+@@ -728,11 +754,20 @@ static int uh_hub_status(uint8_t h, uint8_t p, uint8_t *b)
+     uint8_t addr = uh.hub[h].addr, mps = uh.hub[h].mps;
+     if (uh_ctl(addr, 0xA3, 0, 0, p, 4, b, mps) < 4 ||
+         ((b[2] & 1u) && uh_ctl(addr, 0x23, 1, 16, p, 0, 0, mps) < 0)) {
++#if UH_MULTI
++        if (++uh_hub_bad[h] < 3u) return 0;             /* (one that is lost on the way does not lose the hub) */
++        uh_hub_bad[h] = 0;
++        if (uh_had) uh.fault = 1;                       /* something ran on it: the bus reset and scanned. One gone for
++                                                         * good fails that (UH_ROOT_TRIES) and is then left alone */
++#endif
+         uh.hub[h].addr = 0;
+         if (!h)
+             uh.hub[1].addr = 0;
+         return 0;
+     }
++#if UH_MULTI
++    uh_hub_bad[h] = 0;
++#endif
+     return 1;
+ }
+ 
+@@ -1043,6 +1078,11 @@ static void uh_connect(void)
+     uint32_t reset = 50u, recover = 100u << uh.tries, power = uh.tries >= 2u ? 0x40u : 0u;   /* (the SDK's FUSB POWER) */
+     int r;
+     memset(&uh_dg, 0, sizeof uh_dg);
++#if UH_MULTI
++    uh_had = 0;
++    memset(uh_rt, 0, sizeof uh_rt);
++    memset(uh_hub_bad, 0, sizeof uh_hub_bad);
++#endif
+     uh.dg_n++;
+     uh_dg.tries = (uint8_t)(uh.tries + 1u);
+     uh_dg.line = (uint8_t)fm1_usb_line();
+@@ -1094,14 +1134,19 @@ static void uh_mhub_tick(uint32_t now)
+ {
+     uint8_t b[4], h, p;
+     uh_midi_t m;
+-    int r;
++    int r, again;
+     if ((uint32_t)(now - uh.hub_poll_ms) < 100u || !uh_poll_next())
+         return;
+     h = uh.poll_hub;
+     p = uh.poll_port;
+     uh.hub_poll_ms = now;
+-    if (!uh_hub_status(h, p, b) || !(b[2] & 1u))
++    if (!uh_hub_status(h, p, b))
++        return;
++    again = !(b[2] & 1u);
++    if (again && (!(b[0] & 1u) || !uh_port_due(h, p, now)))
+         return;
++    if (again) { if (uh_rt[h][p - 1u].n < 9u) uh_rt[h][p - 1u].n++; }
++    else uh_rt[h][p - 1u].n = 0;
+     uh_devs_at(h, p);
+     if (b[0] & 1u) {
+         uh_wait(100);                                   /* newly attached device settles before port reset */
+@@ -1109,8 +1154,9 @@ static void uh_mhub_tick(uint32_t now)
+             return;
+     }
+     r = uh_hub_port_probe(h, p, (uint32_t)(b[0] | b[1] << 8), &m);
++    uh_rt[h][p - 1u].at = fm1_ms;
+     if (r == UH_R_MIDI) uh.msg = UH_MSG_MIDI;
+-    else if (r != UH_R_EMPTY) uh.msg = r == UH_R_LOW ? UH_MSG_LOW : UH_MSG_NOMIDI;
++    else if (r != UH_R_EMPTY && !again) uh.msg = r == UH_R_LOW ? UH_MSG_LOW : UH_MSG_NOMIDI;
+ }
+ #endif
+ 
+diff --git a/tests/usb_host_test.c b/tests/usb_host_test.c
+index b59cb6f5..8e944a9e 100644
+--- a/tests/usb_host_test.c
++++ b/tests/usb_host_test.c
+@@ -1288,6 +1288,53 @@ static void test_crow(void)
+          "another serial left, unplug and back, one crow: OK");
+ }
+ 
++/* crow still plugged into the hub, with no change of the hub's: given up on (a packet it never takes), not answering when
++ * it is plugged in, its name lost on the way, the hub silent a moment or for good */
++static void test_crow_again(void)
++{
++    uint32_t n, w;
++    connect(HUB);
++    dev[HUB].port_dev[1] = 0; dev[HUB].port_dev[3] = 0; dev[HUB].port_dev[2] = CROW + 1;
++    host_on(); assert(enumerate() && uh_crow); uh.msg = 0;
++    uh_d[uh_crow - 1u].dead = 1;                        /* (as uh_mdone does after 500 ms of NAKs) */
++    fm1_ms += 20; uh_task(fm1_ms);
++    assert(!uh_crow && uh.msg == UH_MSG_LOST);
++    for (w = fm1_ms; !uh_crow && fm1_ms - w < 5000u;) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(uh_crow && root_resets == 1);
++    n = port_resets[2]; tick_main(500); assert(uh_crow && port_resets[2] == n);   /* (then left in peace) */
++    ct_gotn = 0; ct_send("w.play(1)\n"); ct_pump(20); assert(!strcmp(ct_got, "w.play(1)\n"));
++    /* mute at every probe for 20 s: tried less and less often, then found */
++    dev[CROW].present = 0; uh_d[uh_crow - 1u].dead = 1; n = port_resets[2];
++    for (w = fm1_ms; fm1_ms - w < 20000u;) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(!uh_crow && port_resets[2] - n >= 4u && port_resets[2] - n <= 6u);
++    dev[CROW].present = 1;
++    for (w = fm1_ms; !uh_crow && fm1_ms - w < 16000u;) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(uh_crow);
++    /* its name lost: three tries, no more */
++    dev[CROW].name = 0; uh_d[uh_crow - 1u].dead = 1; n = port_resets[2];
++    tick_main(3000); assert(!uh_crow && port_resets[2] - n <= 4u);
++    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
++    /* the hub silent for one read, then for good */
++    connect(HUB);
++    dev[HUB].port_dev[1] = 0; dev[HUB].port_dev[3] = 0; dev[HUB].port_dev[2] = CROW + 1;
++    host_on(); assert(enumerate() && uh_crow); uh.msg = 0;
++    ep0_timeout = 1; for (n = setup_requests; setup_requests == n;) { fm1_ms += 20; uh_task(fm1_ms); } ep0_timeout = 0;
++    tick_main(50); assert(uh_crow && uh.hub[0].addr && root_resets == 1);
++    ep0_timeout = 1; for (w = fm1_ms; root_resets < 1u + UH_ROOT_TRIES && fm1_ms - w < 60000u;) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(root_resets == 1u + UH_ROOT_TRIES);
++    for (n = setup_requests, w = 0; w < 1000u; w++) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(setup_requests - n <= 1u);
++    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0; ep0_timeout = 0;
++    /* silent for two seconds: the bus scanned, crow back */
++    connect(HUB);
++    dev[HUB].port_dev[1] = 0; dev[HUB].port_dev[3] = 0; dev[HUB].port_dev[2] = CROW + 1;
++    host_on(); assert(enumerate() && uh_crow); uh.msg = 0;
++    ep0_timeout = 1; for (w = fm1_ms; fm1_ms - w < 2000u;) { fm1_ms += 20; uh_task(fm1_ms); } ep0_timeout = 0;
++    for (w = fm1_ms; !uh_crow && fm1_ms - w < 8000u;) { fm1_ms += 20; uh_task(fm1_ms); }
++    assert(uh_crow);
++    uh.want = 0; uh_task(fm1_ms); uh.msg = 0; midi_in_overflow = 0;
++    puts("USB host (UH_CDC): crow lost with its cable in: found again by itself, less and less often if it stays mute: OK");
++}
+ /* a grid (an OXI One in grid mode: a serial device named "monome") beside crow and a keyboard: left alone since the
+  * grid left Tessera MIDI (2026-12): no slot, no DTR; crow and the keyboard as ever */
+ static void test_grid(void)
+@@ -1625,6 +1672,7 @@ int main(void)
+ #endif
+ #if UH_CDC
+     test_crow();
++    test_crow_again();
+     test_grid();
+ #endif
+     puts("USB host: all OK");
