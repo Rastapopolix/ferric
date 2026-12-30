@@ -62,13 +62,14 @@ void wire_tick(uint32_t tu)
 }
 /* crow made ready. Its own script stops until its next power-on. fw is the watchdog: if Ferric falls silent while it records (the
  * cable out, the FM-1 off), crow ends the recording by itself two seconds later. An answer is printed to the millisecond:
- * Lua's own way of writing a number would round late places on the tape to a hundredth */
+ * Lua's own way of writing a number would round late places on the tape to a hundredth. Never two ^ together in a line to crow: it takes ^^ and a
+ * letter anywhere in a packet for a command of its own (^^f: forget the user's script, load First). \94 is Lua's ^ */
 int wire_setup(void)
 {
     static const char *const L[] = {
         "crow.reset()",
         "ii.pullup(true) w=ii.wtape",
-        "w.event=function(e,v) print(string.format('^^fe(%s,%.3f)',e.name,v)) end",
+        "w.event=function(e,v) print(string.format('^\\94fe(%s,%.3f)',e.name,v)) end",
         "fw=metro.init{event=function() w.record(0) end,time=2,count=1}",
         "w.record(0) w.play(0) w.loop_active(0) w.echo_mode(0)"};
     char b[96];
