@@ -431,6 +431,7 @@
 #undef say
 #undef say_
 #undef scale
+#undef second_
 #undef secs
 #undef sel
 #undef semis
@@ -491,6 +492,7 @@
 #undef text
 #undef tick_f
 #undef to_loop
+#undef tried
 #undef tt
 #undef turn_sin
 #undef tw
@@ -525,6 +527,7 @@
 #undef want_milli
 #undef was_here
 #undef went_
+#undef wire_again
 #undef wire_alive
 #undef wire_ask
 #undef wire_boot

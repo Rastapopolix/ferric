@@ -26,7 +26,7 @@ static float rate, frac, tick_f, brk, bar_t, bar_len, ext_iv;
 static int32_t sent_milli; static uint8_t sent_lv[3], sync_t, was_here, early_done;
 static uint32_t pc, ext_left, ext_ms; static uint8_t ext_have;
 static cmd_t first; static uint32_t link_t;                    /* what made us look for the tape, and how long ago */
-static uint8_t ask_out, miss; static uint32_t ask_t, epoch, ask_epoch, alive_t, back_t, back_epoch; static int32_t ask_at;
+static uint8_t ask_out, miss, tried; static uint32_t ask_t, epoch, ask_epoch, alive_t, back_t, back_epoch; static int32_t ask_at;
 
 static int32_t lim(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 static void say(int w) { T.say = (uint8_t)w; T.said++; }
@@ -202,7 +202,7 @@ static void take(int c, int v)
     if (c == C_ALONG && !v) return;
     if (!crow_here) { say(SAY_NO_CROW); return; }
     if (T.link == LINK_ASKING) { if (c == first.c) first.c = C_NONE; return; }   /* (pressed again: never mind) */
-    if (T.link != LINK_TAPE) { T.link = LINK_ASKING; link_t = 0; ask_out = 0; miss = 0; first.c = (uint8_t)c; first.v = (int16_t)v; return; }
+    if (T.link != LINK_TAPE) { if (T.link == LINK_NONE) wire_again(0); tried = 0; T.link = LINK_ASKING; link_t = 0; ask_out = 0; miss = 0; first.c = (uint8_t)c; first.v = (int16_t)v; return; }
     if (S.snap && (T.rolling || ext_left) && c != C_KEEP && c != C_ALONG && !pend[c] && !(c == C_MARK && T.loop)) {
         pend[c] = 1; pendv[c] = (int16_t)v; T.wait = (uint8_t)c; return;
     }
@@ -236,11 +236,14 @@ static void link(uint32_t tu)
     if (T.link == LINK_ASKING) {
         if (!wire_setup()) return;
         link_t += tu;
-        if (link_t > 1500u * TU) { T.link = LINK_NONE; lost(SAY_NO_TAPE); return; }
+        if (link_t > 1500u * TU && !tried) { tried = 1; link_t = 0; ask_out = 0; wire_again(1); return; }   /* its other address, then */
+        if (link_t > 1500u * TU) { wire_again(1); T.link = LINK_NONE; lost(SAY_NO_TAPE); return; }
     }
     ask_t += tu;
-    if (ask_out && ask_t > 400u * TU) { ask_out = 0; if (T.link == LINK_TAPE && ++miss >= 4u) { wire_rec(0); T.link = LINK_NONE; lost(SAY_NO_TAPE); return; } }
-    if (!ask_out && ask_t > (T.rolling || T.link == LINK_ASKING ? 250u : 1000u) * TU && wire_room(T.link == LINK_ASKING ? 1 : RESERVE + 1)) { wire_ask(A_AT); ask_out = 1; ask_t = 0; ask_at = T.at; ask_epoch = epoch; }
+    /* a real ii line hangs for a second or more now and then, and W/ plays on: so eight seconds of patience, asking slowly (crow holds
+     * 16 calls). Not while it records: then under two, and the recording ends */
+    if (ask_out && ask_t > 400u * TU) { ask_out = 0; if (T.link == LINK_TAPE && ++miss >= (T.rec ? 4u : 10u)) { wire_rec(0); T.link = LINK_NONE; lost(SAY_NO_TAPE); return; } }
+    if (!ask_out && ask_t > (miss < 4u && (T.rolling || T.link == LINK_ASKING) ? 250u : 1000u) * TU && wire_room(T.link == LINK_ASKING ? 1 : RESERVE + 1)) { wire_ask(A_AT); ask_out = 1; ask_t = 0; ask_at = T.at; ask_epoch = epoch; }
     if (back_t) { if (back_t > tu) back_t -= tu; else if (!wire_room(RESERVE + 2)) back_t = tu; else { back_t = 0; if (T.loop && back_epoch == epoch) { wire_ask(A_START); wire_ask(A_END); } } }
     if (T.rec) { alive_t += tu; if (alive_t > 500u * TU) { alive_t = 0; wire_alive(); } }
     if (T.link == LINK_TAPE && ++sync_t >= 28u) {              /* every 20 ms or so, one thing that has changed: a knob's turn is not a flood */
