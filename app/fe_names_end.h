@@ -73,7 +73,9 @@
 #undef H_ROW
 #undef H_WIDE
 #undef II_MAX
+#undef INKC
 #undef INKN
+#undef INKS
 #undef INK_AS
 #undef IN_CLOCK
 #undef IN_COUNT
@@ -118,6 +120,10 @@
 #undef LINK_NONE
 #undef LINK_OFF
 #undef LINK_TAPE
+#undef LI_GATE
+#undef LI_HILLS
+#undef LI_MOON
+#undef LI_WATER
 #undef LSEED
 #undef LV_ERASE
 #undef LV_IN
@@ -125,7 +131,10 @@
 #undef MARK
 #undef MARK_LIVE
 #undef MARK_PLACED
+#undef MC
+#undef MD
 #undef NINK
+#undef NONE_
 #undef NO_KNOB
 #undef NPLACE
 #undef NUNDO
@@ -152,6 +161,7 @@
 #undef SAY_SHORT
 #undef SEC
 #undef SEEN
+#undef SETC
 #undef SHORTEST
 #undef SRr
 #undef SU_A
@@ -184,6 +194,7 @@
 #undef SU_QUIET
 #undef SU_ROW
 #undef SU_SEL
+#undef SU_SHEET
 #undef SU_WIRES
 #undef SU_ZERO
 #undef T
@@ -304,7 +315,9 @@
 #undef hz
 #undef ii_left
 #undef ii_t
+#undef ink_at
 #undef ink_name
+#undef ink_sheet
 #undef ink_step
 #undef inv
 #undef keep
@@ -339,6 +352,7 @@
 #undef label
 #undef land_disc
 #undef land_el
+#undef land_ink
 #undef land_last
 #undef land_leg
 #undef land_sin
@@ -458,6 +472,7 @@
 #undef su_b
 #undef su_back
 #undef su_change
+#undef su_cols
 #undef su_foot
 #undef su_hold
 #undef su_host

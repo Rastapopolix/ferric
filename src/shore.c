@@ -109,6 +109,14 @@ static int32_t land_sky(int32_t x, int sec)                    /* with its terra
     q = gate_[g].x; w = LAND_PIC[gate_[g].el][1]; d = x < q ? q - x : x > q + w - 1 ? x - q - w + 1 : 0;
     return d > 3 || h > (int32_t)gate_[g].p - d ? h : (int32_t)gate_[g].p - d;
 }
+/* a set of four: each part of the scene the one that suits it, as in Tessera's (ui_land.c LAND_INKS); 4: the white. One ink: the ink */
+enum { LI_MOON, LI_HILLS, LI_WATER, LI_GATE };
+static int land_ink(int part, int dim)
+{
+    static const uint8_t L[4][5] = {{0, 3, 1, 2, 0}, {3, 2, 0, 1, 1}, {4, 2, 1, 3, 4}, {3, 2, 0, 1, 3}};   /* MOSAIC, SUNSET, OCEAN, NEON; the last: the sun, in the moon's place */
+    const int n = ui_ink % NINK, k = n < NONE_ ? 0 : L[n - NONE_][ui_day && part == LI_MOON ? 4 : part];
+    return k > 3 ? dim ? 2 : 7 : dim ? MD(k) : MC(k);
+}
 static int land_top(int x) { return LH - ((unsigned)x < 120u ? hill[x] : 0); }
 static void shore_drop(int midi)                               /* a key: rain */
 {
@@ -167,9 +175,9 @@ static void land_thing(int el, int gx)
     for (r = 0; r < h; r++) for (c = 0; c < w; c++) if (p[r] >> (w - 1 - c) & 1 && pw == w) fill(gx + c - 1, gy + r - 1, 3, 3, 0);   /* (a dark dot round it, clear of the hill) */
     for (r = 0; r < h; r++) {
         int sh = ((int)ld_rip + (h - 1 - r) / 2) % 3 - 1, y = LH + h - r;
-        for (c = 0; c < w; c++) if (p[r] >> (pw - 1 - (c < pw ? c : w - 1 - c)) & 1) { px(gx + c, gy + r, 1); if (!((gx + c + y) & 1)) px(gx + c + sh, y, 3); }
+        for (c = 0; c < w; c++) if (p[r] >> (pw - 1 - (c < pw ? c : w - 1 - c)) & 1) { px(gx + c, gy + r, land_ink(LI_GATE, 0)); if (!((gx + c + y) & 1)) px(gx + c + sh, y, 3); }
     }
-    if (lamp) fill(gx + 4, gy + 3, 3, 1, 1);
+    if (lamp) fill(gx + 4, gy + 3, 3, 1, 7);
 }
 static float land_walk;                                        /* how far he has ridden along the bank, in dots: the tape's own place */
 static void land_leg(float hx, int gy, float ph, int fore, int c)   /* one leg: planted for two thirds of its round, then lifted forward */
@@ -219,26 +227,26 @@ static void shore_view(void)
     }
     shore_clouds();
     if (ui_day) {
-        land_disc(mx, my, 4, 1); land_disc(mx, my, 3, 0);
-        for (i = 0; i < 16; i++) { int r = 6 + (i & 1), a = (i >> 1) * 32; x = mx + r * land_sin(a + 64) / 127; y = my + r * land_sin(a) / 127; if (y > 10 && y < land_top(x)) px(x, y, 1); }
+        land_disc(mx, my, 4, land_ink(LI_MOON, 0)); land_disc(mx, my, 3, 0);
+        for (i = 0; i < 16; i++) { int r = 6 + (i & 1), a = (i >> 1) * 32; x = mx + r * land_sin(a + 64) / 127; y = my + r * land_sin(a) / 127; if (y > 10 && y < land_top(x)) px(x, y, land_ink(LI_MOON, 0)); }
     } else {                                                   /* thin, full half way, thin */
         int wax = p < 512, ph = (wax ? p : 1023 - p) * 64;
-        land_disc(mx, my, 5, 1);
+        land_disc(mx, my, 5, land_ink(LI_MOON, 0));
         if (ph < 31784) land_disc(mx + (wax ? -1 : 1) * (1 + ((ph * 9 + 16384) >> 15)), my - (ph < 16384), 4, 0);
     }
     for (x = 0; x < 120; x++) {                                /* low hills, dithered, their edge solid */
         int y0 = land_top(x), l = x ? land_top(x - 1) : y0, r = x < 119 ? land_top(x + 1) : y0, e = l > r ? l : r;
-        for (y = y0; y < e && y < LH; y++) px(x, y, 2);
-        if (y0 < LH) px(x, y0, 2);
-        for (y = y0 + 1 + (((x + at) ^ y0) & 1); y < LH; y += 2) px(x, y, 2);
+        for (y = y0; y < e && y < LH; y++) px(x, y, land_ink(LI_HILLS, 1));
+        if (y0 < LH) px(x, y0, land_ink(LI_HILLS, 1));
+        for (y = y0 + 1 + (((x + at) ^ y0) & 1); y < LH; y += 2) px(x, y, land_ink(LI_HILLS, 1));
     }
     for (i = 0; i < 2; i++) { int q = at / 120 + i, g = gate(q); if (gate_[g].el && gate_[g].el != LE_LAST) land_thing(gate_[g].el, gate_[g].x + i * 120 - at % 120); }
-    fill(0, LH, 120, 1, 1);
-    for (i = 0, y = LH + 3; i < 6; i++, y += 4) { int w = 7 - i, sh = ((int)ld_rip + i) % 3 - 1; for (x = 0; x < w; x += 2) px(mx - w / 2 + x + sh, y, 2); }
+    fill(0, LH, 120, 1, land_ink(LI_WATER, 0));
+    for (i = 0, y = LH + 3; i < 6; i++, y += 4) { int w = 7 - i, sh = ((int)ld_rip + i) % 3 - 1; for (x = 0; x < w; x += 2) px(mx - w / 2 + x + sh, y, land_ink(LI_WATER, 1)); }
     for (i = 0; i < 8; i++) if (drop_[i].r > 0) {
         float r = drop_[i].r; int a, n = 12 + (int)(r * 5.f);
         if (r < 1.f) { fill(drop_[i].x, drop_[i].y - 6 + (int)(r * 6.f), 1, 3, 1); continue; }
-        for (a = 0; a < n; a++) { float t = (float)a * 6.2831853f / (float)n; y = rd((float)drop_[i].y + r * 0.4f * fsin(t)); if (y > LH) px(rd((float)drop_[i].x + r * fcos(t)), y, r < 5.f ? 1 : r < 9.f ? 2 : 3); }
+        for (a = 0; a < n; a++) { float t = (float)a * 6.2831853f / (float)n; y = rd((float)drop_[i].y + r * 0.4f * fsin(t)); if (y > LH) px(rd((float)drop_[i].x + r * fcos(t)), y, r < 5.f ? land_ink(LI_WATER, 0) : r < 9.f ? land_ink(LI_WATER, 1) : 3); }
     }
     if (T.loop && T.b > T.a) {                                 /* the boat: how far round */
         int bx = 2 + (int)((float)(T.at - T.a) / (float)(T.b - T.a) * 97.f), r, c; const int by = LH + 14;

@@ -63,6 +63,7 @@
 #define HW_SLOW fe_HW_SLOW
 #define H_LINES fe_H_LINES
 #define H_WIDE fe_H_WIDE
+#define INKC fe_INKC
 #define INKN fe_INKN
 #define INK_AS fe_INK_AS
 #define IN_CLOCK fe_IN_CLOCK
@@ -102,6 +103,10 @@
 #define LINK_NONE fe_LINK_NONE
 #define LINK_OFF fe_LINK_OFF
 #define LINK_TAPE fe_LINK_TAPE
+#define LI_GATE fe_LI_GATE
+#define LI_HILLS fe_LI_HILLS
+#define LI_MOON fe_LI_MOON
+#define LI_WATER fe_LI_WATER
 #define LV_ERASE fe_LV_ERASE
 #define LV_IN fe_LV_IN
 #define LV_MON fe_LV_MON
@@ -109,6 +114,7 @@
 #define MARK_LIVE fe_MARK_LIVE
 #define MARK_PLACED fe_MARK_PLACED
 #define NINK fe_NINK
+#define NONE_ fe_NONE_
 #define NZOOM fe_NZOOM
 #define Own fe_Own
 #define PG_ABOUT fe_PG_ABOUT
@@ -126,6 +132,7 @@
 #define SAY_NO_TAPE fe_SAY_NO_TAPE
 #define SAY_REC_ENDS fe_SAY_REC_ENDS
 #define SAY_SHORT fe_SAY_SHORT
+#define SETC fe_SETC
 #define SRr fe_SRr
 #define SU_A fe_SU_A
 #define SU_ABOUT fe_SU_ABOUT
@@ -264,7 +271,9 @@
 #define hz fe_hz
 #define ii_left fe_ii_left
 #define ii_t fe_ii_t
+#define ink_at fe_ink_at
 #define ink_name fe_ink_name
+#define ink_sheet fe_ink_sheet
 #define ink_step fe_ink_step
 #define inv fe_inv
 #define keep fe_keep
@@ -299,6 +308,7 @@
 #define label fe_label
 #define land_disc fe_land_disc
 #define land_el fe_land_el
+#define land_ink fe_land_ink
 #define land_last fe_land_last
 #define land_leg fe_land_leg
 #define land_sin fe_land_sin
@@ -418,6 +428,7 @@
 #define su_b fe_su_b
 #define su_back fe_su_back
 #define su_change fe_su_change
+#define su_cols fe_su_cols
 #define su_hold fe_su_hold
 #define su_host fe_su_host
 #define su_i fe_su_i

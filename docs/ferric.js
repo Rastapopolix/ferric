@@ -10,7 +10,7 @@ export const css = (v) => "#" + v.toString(16).padStart(6, "0");
 export function painter(x, cv, w = 120, h = 120) {
   cv.width = w; cv.height = h;
   const cx = cv.getContext("2d"), im = cx.createImageData(w, h), px = new Uint32Array(im.data.buffer);
-  return () => { const p = Array.from({ length: 8 }, (_, i) => { const c = x.rgb(i); return (0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16) >>> 0; }), f = new Uint8Array(x.memory.buffer, x.screen(), w * h); for (let i = 0; i < px.length; i++) px[i] = p[f[i]]; cx.putImageData(im, 0, 0); };
+  return () => { const p = Array.from({ length: 32 }, (_, i) => { const c = x.rgb(i); return (0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16) >>> 0; }), f = new Uint8Array(x.memory.buffer, x.screen(), w * h); for (let i = 0; i < px.length; i++) px[i] = p[f[i]]; cx.putImageData(im, 0, 0); };
 }
 /* a hand on the panel: [seconds in, what]. PLAY rolls, a take, a loop; then the page the picture is of */
 const tap = (x, b) => { x.btn(b, 1); x.btn(b, 0); }, note = (x, k) => { x.key(k, 1); x.key(k, 0); };
