@@ -39,10 +39,13 @@ static const card_t HMN[11] = {{"SETTINGS", "WHAT YOU SET ONCE. PLAY, REC AND SE
     {"OCT-", "BACK. WITH SAVE HELD: UNDO."}, {"OCT+", "THE NEXT VALUE. ON ABOUT, IT GOES IN. HELD, HELP."}};
 static const char *su_name(int r); static const char *su_says(int r);   /* setup.c's: a row of the settings */
 /* a card by its number: 0 the page, 1-7 the knobs from SELECT, 10-23 the buttons, 30-36 the keys */
+static const card_t HFD[5] = {{"FADERS", "MOVE A FADER AND ITS LINK COMES UP. SAVE HELD, IT IS LEARNT: HERE, BY THIS LINK. ON ANOTHER PAGE, FOR THE KNOB YOU TURNED LAST."}, {"LINK", "WHICH OF THE 24. THE LAST EIGHT ARE FREE, FOR WHAT YOU LEARN."}, {"CC", "THE CC IT LISTENS TO, ON ANY CHANNEL. A 16N SENDS 32 TO 47."},
+    {"SETS", "WHAT IT MOVES. OFF: NOTHING. ERASE DECIDES WHAT IS LOST, SO IT IS ON NO FADER UNTIL YOU PUT IT ON ONE."}, {"FROM", "WHOSE CCS COUNT: ANY, ONE DEVICE'S, OR THE TRS JACK'S."}};   /* setup.c's FADERS */
 static card_t card(int id)
 {
     if (id >= 30) return HKY[id - 30];
     if ((menu_ == 1 || menu_ == 2) && (!id || id == 1 + K_2)) return (card_t){su_name(row_), su_says(row_)};   /* (KNOB 2 is its value) */
+    if (menu_ == 4 && (id == 0 || (id >= 1 + K_1 && id <= 1 + K_4))) return HFD[id ? id - K_1 : 0];
     if (menu_ == 3 && !id) return (card_t){"MONITOR", "THE LAST MIDI MESSAGE IN, W/ AND CROW AS THEY ARE, AND THE LAST LINE TO CROW AND FROM IT."};
     if (menu_ && (id < 8 || id == 10 + B_OCTD || id == 10 + B_OCTU)) return HMN[id < 8 ? id : id - 10 - B_OCTD + 9];
     if (id >= 10) return HBT[id - 10];
