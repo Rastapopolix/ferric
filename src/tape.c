@@ -122,7 +122,13 @@ static void along(int d)                                       /* one step of it
     if (d < 0 ? T.a < len : T.b > TAPE_END - len) return;
     wire_next(d); T.a += d * len; T.b += d * len; T.at += d * len; moved(); read_back();
 }
-static int calls(int c) { return c == C_MARK ? 7 : c == C_GO ? 6 : c == C_REC || c == C_PLAY || c == C_ALONG ? 2 : 1; }
+static void zero(void)                                         /* to the start of the tape, out of any loop */
+{
+    if (T.rec) { rec_off(); say(SAY_REC_ENDS); }
+    wire_place(0, 0, 0);
+    T.loop = T.marking = 0; T.at = 0; frac = 0; T.place = -1; moved();
+}
+static int calls(int c) { return c == C_ZERO ? 4 : c == C_MARK ? 7 : c == C_GO ? 6 : c == C_REC || c == C_PLAY || c == C_ALONG ? 2 : 1; }
 static int act(cmd_t *q)                                       /* 0: not yet */
 {
     if (!wire_room(calls(q->c))) return 0;
@@ -138,6 +144,7 @@ static int act(cmd_t *q)                                       /* 0: not yet */
     case C_DOUBLE: scale(1); break;
     case C_GO: go(q->v); break;
     case C_KEEP: keep(q->v); break;
+    case C_ZERO: zero(); break;
     case C_ALONG: { int d = q->v < 0 ? -1 : 1; along(d); q->v = (int16_t)(q->v - d); return !q->v; }
     default: break;
     }
@@ -203,7 +210,7 @@ static void take(int c, int v)
     if (!crow_here) { say(SAY_NO_CROW); return; }
     if (T.link == LINK_ASKING) { if (c == first.c) first.c = C_NONE; return; }   /* (pressed again: never mind) */
     if (T.link != LINK_TAPE) { if (T.link == LINK_NONE) wire_again(0); tried = 0; T.link = LINK_ASKING; link_t = 0; ask_out = 0; miss = 0; first.c = (uint8_t)c; first.v = (int16_t)v; return; }
-    if (S.snap && (T.rolling || ext_left) && c != C_KEEP && c != C_ALONG && !pend[c] && !(c == C_MARK && T.loop)) {
+    if (S.snap && (T.rolling || ext_left) && c != C_KEEP && c != C_ALONG && c != C_ZERO && !pend[c] && !(c == C_MARK && T.loop)) {
         pend[c] = 1; pendv[c] = (int16_t)v; T.wait = (uint8_t)c; return;
     }
     if (c == C_GO && pend[c] && pendv[c] != v) { pendv[c] = (int16_t)v; return; }   /* another place: still at the bar */

@@ -45,6 +45,7 @@
 #define C_SNAP fe_C_SNAP
 #define C_STOP fe_C_STOP
 #define C_UNDO fe_C_UNDO
+#define C_ZERO fe_C_ZERO
 #define HBT fe_HBT
 #define HKN fe_HKN
 #define HKY fe_HKY
@@ -507,4 +508,5 @@
 #define wire_take fe_wire_take
 #define wire_tick fe_wire_tick
 #define wire_wants fe_wire_wants
+#define zero fe_zero
 #define zoom fe_zoom

@@ -44,6 +44,7 @@ int main(void)
     ui_enc(K_ALGO, 1); ms(700); quiet(); shot("loop-minute"); ui_enc(K_ALGO, -1);
     ui_btn(B_SAVE, 1); ui_key(10, 1); ui_key(10, 0); ms(5); ui_btn(B_SAVE, 0); ok("SAVE and the fifth black key: place 1 kept", S.p[0].set && S.p[0].b > S.p[0].a);
     ui_enc(K_SELECT, 7); with_save(B_SEL); ok("place 8, which has no key: SELECT, then SAVE and SEL", S.p[7].set && sel == 7);
+    { int was_ = T.rolling; with_save(B_PLAY); ms(100); ok("SAVE and PLAY: the start of the tape, and PLAY itself is not pressed", T.rolling == was_ && !T.loop && T.at < SEC / 2); }
     for (i = 1; i < 7; i++) { S.p[i].set = 1; S.p[i].a = (20 + i * 400 * i) * SEC; S.p[i].b = i & 1 ? S.p[i].a + i * 3 * SEC : S.p[i].a; } S.p[1].a = 66 * SEC; S.p[1].b = 70 * SEC; S.p[2].a = S.p[2].b = 80 * SEC;
     ui_enc(K_SELECT, -7); ui_enc(K_ALGO, 1); ms(800); quiet(); shot("places-on-tape"); press(B_EDIT); quiet(); shot("places");
     i = S.p[0].a; ui_enc(K_1, 5); ms(5); ok("START, five clicks: 50 ms later, W/'s own loop as it was", S.p[0].a == i + 50 * TU && T.a == i); press(B_FX); ms(5); ok("  UNDO", S.p[0].a == i);

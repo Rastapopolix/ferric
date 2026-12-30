@@ -77,6 +77,12 @@ int main(void)
         sprintf(t, "  and again, loop_scale counting from %s: Ferric knows what W/ made of it (%.2f s)", m ? "the first length" : "the last", W.b - W.a); ok(t, near_((T.b - T.a) / (double)SEC, W.b - W.a, .003));
     }
     fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_ALONG, 1); c(C_ALONG, 1); ms(100); ok("along, no loop: a second a click", near_(W.at, at(), .01) && W.at > 22.5 && W.at < 23.2);
+    fresh(); W.at = 40; c(C_PLAY, 0); ms(3000); c(C_ZERO, 0); ms(500); ok("to the start, rolling: at once, though SNAP is on, and it rolls on", T.rolling && W.play && W.at < .7 && near_(W.at, at(), .02));
+    c(C_PLAY, 0); ms(2100); W.at = 50; ms(1200); c(C_ZERO, 0); ms(300); ok("  stopped: it stays stopped, at zero", !T.rolling && !W.play && W.at == 0 && T.at == 0);
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000); c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); c(C_REC, 0); ms(300); i = W.rec && W.loop; c(C_ZERO, 0); ms(300); ok("  out of a loop, and the recording ends before the jump", i && !W.rec && !T.rec && !W.loop && !T.loop && W.at < .5 && T.say == SAY_REC_ENDS && !W.unknown);
+    { char *z = strstr(lg, "w.timestamp(0"), *q = lg, *l = 0; while (z && (q = strstr(q, "w.record(0)")) && q < z) l = q++; ok("  (record off is sent first)", z && l && l > strstr(lg, "w.record(1)")); }
+    fresh(); W.at = 60; c(C_ZERO, 0); ms(1500); ok("  as the first press: it finds the tape, then goes there", T.link == LINK_TAPE && !T.rolling && W.at == 0);
+    fresh(); W.at = 20; c(C_SNAP, 0); c(C_PLAY, 0); ms(1000);
     c(C_MARK, 0); ms(2000); c(C_MARK, 0); ms(300); { double a0 = W.a; c(C_ALONG, 2); ms(400); ok("  with one: its length a click", near_(W.a - a0, 4, .02) && near_(T.a / (double)SEC, W.a, .003)); }
     for (i = 0; i < 60; i++) tape_cmd(C_ALONG, 1), ms(3); ms(500); ok("  spun hard: crow is never asked for more than it can hold", W.ii_most <= 12 && !W.unknown);
     /* the ration: everything at once, and ii calls that take 12 ms to go */

@@ -187,6 +187,7 @@ void ui_btn(int b, int down)
         case B_OCTU: ink_step(1); say_(ink_name()); return;
         case B_GLO: ui_day ^= 1; say_(ui_day ? "DAY" : "NIGHT"); return;
         case B_SEL: go_(sel); return;
+        case B_PLAY: tape_cmd(C_ZERO, 0); if (T.link == LINK_TAPE) say_("TAPE START"); return;
         default: break;
     }
     switch (b) {

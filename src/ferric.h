@@ -34,8 +34,8 @@ typedef struct {                                               /* the engine's, 
 } live_t;
 enum { SAY_NONE, SAY_NO_CROW, SAY_NO_TAPE, SAY_REC_ENDS, SAY_EMPTY, SAY_SHORT, SAY_NO_LOOP };
 enum { C_NONE, C_PLAY, C_REC, C_MARK, C_REV, C_HALF, C_DOUBLE, C_BRAKE, C_GO, C_KEEP, C_ALONG, C_SEMI, C_ERASE, C_IN, C_MON, C_BPM, C_SNAP, C_HOW, C_EARLY, C_UNDO,
-       C_PA, C_PB, C_PS, C_PR, C_STOP, C_COUNT };
-/* C_STOP: at once, whatever SNAP says. C_BRAKE: held 1, let go 0; C_GO, C_KEEP: the place; C_ALONG: a loop's length each, or a second; C_SEMI .. C_EARLY: the value.
+       C_PA, C_PB, C_PS, C_PR, C_STOP, C_ZERO, C_COUNT };
+/* C_STOP: at once, whatever SNAP says. C_ZERO: to the start of the tape, at once too; it rolls on if it rolled. C_BRAKE: held 1, let go 0; C_GO, C_KEEP: the place; C_ALONG: a loop's length each, or a second; C_SEMI .. C_EARLY: the value.
  * C_PA .. C_PR change a place that is kept, not the tape: its start and end (10 ms each), speed, direction; TO(place, by) */
 #define TO(k, d) ((k) * 256 + (d) + 128)
 extern set_t S;

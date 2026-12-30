@@ -47,6 +47,7 @@
 #undef C_SNAP
 #undef C_STOP
 #undef C_UNDO
+#undef C_ZERO
 #undef FBH
 #undef FBW
 #undef FE_FB
@@ -548,4 +549,5 @@
 #undef wire_take
 #undef wire_tick
 #undef wire_wants
+#undef zero
 #undef zoom
