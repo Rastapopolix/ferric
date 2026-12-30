@@ -487,7 +487,13 @@
 #define rested fe_rested
 #define roll fe_roll
 #define row_ fe_row_
+#define row_box fe_row_box
+#define row_draw fe_row_draw
+#define row_fit fe_row_fit
+#define row_n fe_row_n
+#define row_put fe_row_put
 #define row_set fe_row_set
+#define row_v fe_row_v
 #define s_ fe_s_
 #define said_ fe_said_
 #define save_on fe_save_on

@@ -531,7 +531,13 @@
 #undef rested
 #undef roll
 #undef row_
+#undef row_box
+#undef row_draw
+#undef row_fit
+#undef row_n
+#undef row_put
 #undef row_set
+#undef row_v
 #undef s_
 #undef said_
 #undef save_on

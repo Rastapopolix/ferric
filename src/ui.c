@@ -427,7 +427,7 @@ static void dials(void)
     case PG_CLOCK: dial(0, "BPM", num(S.bpm), (S.bpm - 30) * 1000 / 210); list(1, "SNAP", S.snap ? "ON" : "OFF"); list(2, "REC", S.bars ? num(S.bars) : "FREE"); list(3, "COUNT", S.cin ? num(S.cin) : "OFF"); break;
     default: return;
     }
-    dash(50);
+    row_draw(); dash(50);
 }
 static void lights(void)
 {
