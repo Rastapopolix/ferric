@@ -42,11 +42,15 @@ static void mid(const char *s, int y, int c) { text(s, 60 - (tw(s) >> 1), y, c);
 static void inv(const char *s, int x, int y, int c) { fill(x - 1, y - 1, tw(s) + 2, 9, c); text(s, x, y, 0); }
 static void dash(int y) { int x; for (x = 0; x < 120; x += 2) px(x, y, 2); }
 /* the knobs: an amount is a dial, a choice a box; the value inverted while it turns, the name bright */
+#include "row.h"
+static int row_n[4]; static char row_box[4], row_v[4][8];       /* the row as it is told: how wide each word is, whether it is a box, the word. row_draw() draws the boxes once all are known */
+static void row_put(int i, const char *v, int n, int box) { int k = 0; for (; v[k] && k < 7; k++) row_v[i][k] = v[k]; row_v[i][k] = 0; row_n[i] = n; row_box[i] = (char)box; }
 static void label(int i, const char *l, int hot) { text(l, 15 + i * 30 - (tw(l) >> 1), 12, hot ? 7 : MD(i)); }
 static void dial(int i, const char *l, const char *v, int at)  /* at: 0..1000 */
 {
     int cx = 15 + i * 30, hot = knob_t[i] > 0, vx = cx - (tw(v) >> 1), a, c = hot ? 7 : MC(i);
     float t = (135.f + 0.27f * (float)at) * 0.01745329f;
+    row_put(i, "", 15, 0);
     label(i, l, hot);
     if (hot) inv(v, vx, 39, 7); else text(v, vx, 39, MC(i));
     for (a = 0; a < 64; a++) px(rd((float)cx + 7.f * fcos((float)a * 0.09817477f)), rd(28.f + 7.f * fsin((float)a * 0.09817477f)), c);
@@ -54,12 +58,16 @@ static void dial(int i, const char *l, const char *v, int at)  /* at: 0..1000 */
 }
 static void list(int i, const char *l, const char *v)
 {
-    int cx = 15 + i * 30, hot = knob_t[i] > 0, w = tw(v) + 4 < 27 ? 27 : tw(v) + 4, x = cx - (w >> 1);
-    if (x < 0) x = 0;
-    if (x > 120 - w) x = 120 - w;
-    label(i, l, hot);
-    if (hot) fill(x, 21, w, 15, 7); else frame(x, 21, w, 15, MC(i));
-    text(v, x + ((w - tw(v)) >> 1), 25, hot ? 0 : MC(i));
+    label(i, l, knob_t[i] > 0); row_put(i, v, tw(v), 1);
+}
+static void row_draw(void)
+{
+    int i, x[4], w[4]; row_fit(row_n, row_box, x, w);
+    for (i = 0; i < 4; i++) {
+        const int hot = knob_t[i] > 0;
+        if (row_n[i] && row_box[i]) { if (hot) fill(x[i], 21, w[i], 15, 7); else frame(x[i], 21, w[i], 15, MC(i)); text(row_v[i], x[i] + ((w[i] - row_n[i]) >> 1), 25, hot ? 0 : MC(i)); }
+        row_n[i] = 0;
+    }
 }
 /* the foot: this page's name alone; while SAVE is held SELECT turns the pages, and it shows the ones beside it */
 static void foot(int page)
