@@ -64,7 +64,7 @@ static void list(int i, const char *l, const char *v)
 /* the foot: this page's name alone; while SAVE is held SELECT turns the pages, and it shows the ones beside it */
 static void foot(int page)
 {
-    static const char *const N[PG_COUNT] = {"TAPE", "PLACES", "VOICE", "SHORE", "CLOCK", "ABOUT"};
+    static const char *const N[PG_COUNT] = {"TAPE", "PLACES", "VOICE", "SHORE", "CLOCK", "CHAIN", "MOTION", "CROW", "ABOUT"};
     int i, x = 2, a = page / 3 * 3;
     fill(0, 109, 120, 11, 0); fill(0, 109, 120, 1, 1);
     if (!save_on) { inv(N[page], x, 112, 1); return; }

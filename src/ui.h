@@ -7,7 +7,7 @@
 #endif
 enum { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B_PLAY, B_REC, B_OCTD, B_OCTU, B_COUNT };
 enum { K_SELECT, K_ALGO, K_PRESETS, K_1, K_2, K_3, K_4, K_COUNT };
-enum { PG_TAPE, PG_PLACES, PG_VOICE, PG_SHORE, PG_CLOCK, PG_ABOUT, PG_COUNT };
+enum { PG_TAPE, PG_PLACES, PG_VOICE, PG_SHORE, PG_CLOCK, PG_CHAIN, PG_MOTION, PG_CROW, PG_ABOUT, PG_COUNT };
 #ifdef FE_WIDE                                                 /* the browser's alone: the site's pictures (src/site.c) */
 #define FE_FB (240 * 120)
 enum { UV_PANEL, UV_WIDE, UV_INSTALL, UV_HUB };

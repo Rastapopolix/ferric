@@ -85,6 +85,15 @@ static void lua(char *s)                                       /* one line: only
     if (!strcmp(s, "crow.reset()")) { W.resets++; W.fw = 0; return; }
     if (!strncmp(s, "ii.pullup", 9)) { W.w = 1; return; }
     if (!strncmp(s, "w.event=", 8)) { W.event = W.w; return; }
+    if (!strncmp(s, "output[", 7)) {
+        const int i = s[7] - '1'; char *e; if (i < 0 || i > 3 || s[8] != ']') { W.unknown++; return; }
+        if (strstr(s, ".action=pulse(")) { W.o_set[i]++; W.o_v[i] = 0; }
+        else if (!strcmp(s + 9, "()")) W.o_pulse[i]++;
+        else if (!strncmp(s + 9, ".volts=", 7)) W.o_v[i] = strtod(s + 16, &e);
+        else if (!strncmp(s + 9, "{to(", 4) && (p = strstr(s, ",0),to("))) { W.o_ramp[i]++; W.o_from[i] = strtod(s + 13, &e); W.o_v[i] = strtod(p + 7, &e); W.o_s[i] = strtod(e + 1, &e); if (strcmp(e, ")}")) W.unknown++; }
+        else W.unknown++;
+        return;
+    }
     if (!strncmp(s, "fw=metro.init", 13)) return;
     while (*p) {
         char f[24]; int k = 0; double a[2] = {0, 1}; char *e;

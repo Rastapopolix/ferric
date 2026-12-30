@@ -46,7 +46,7 @@ static void line_(const char *b, char *e, int calls)
 {
     uint32_t n, i;
     *e++ = '\n'; n = (uint32_t)(e - b);
-    mon_line(mon_out, b, n);
+    if (b[0] != 'o') mon_line(mon_out, b, n);                  /* (not the outputs': they would hide the rest) */
     if (CQ - (cqw - cqr) < n) return;                          /* (never, for who asked wire_room first) */
     for (i = 0; i < n; i++) cq[(cqw + i) & (CQ - 1u)] = b[i];
     FE_PUBLISH();
@@ -112,6 +112,15 @@ void wire_trim(int32_t a, int32_t b_, int32_t at)
     char b[160], *d = s_(v_(s_(b, "w.loop_active(0) w.timestamp("), ms_(a)), ") w.loop_start() w.timestamp(");
     d = s_(v_(d, ms_(b_)), ") w.loop_end() w.timestamp(");
     line_(b, s_(v_(d, ms_(at)), ")"), 6);
+}
+static char *o_(char *d, int i) { d = s_(d, "output["); *d++ = (char)('1' + i); *d++ = ']'; return d; }
+void wire_out(int i) { char b[96], *d = s_(o_(b, i), ".slew=0 "); d = s_(o_(d, i), ".volts=0 "); line_(b, s_(o_(d, i), ".action=pulse(0.01,5)"), 0); }   /* (.volts= is an action too, so the pulse is said last) */
+void wire_pulse(int i) { char b[24]; line_(b, s_(o_(b, i), "()"), 0); }
+void wire_gate(int i, int on) { char b[32]; line_(b, s_(o_(b, i), on ? ".volts=5" : ".volts=0"), 0); }
+void wire_ramp(int i, int32_t from, int32_t to, uint32_t ms)
+{
+    char b[64], *d = s_(v_(s_(o_(b, i), "{to("), from), ",0),to(");
+    d = v_(d, to); *d++ = ','; line_(b, s_(v_(d, (int32_t)ms), ")}"), 0);
 }
 /* crow's text as it comes: ^^fe(timestamp,12.345) */
 static void heard(void)

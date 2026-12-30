@@ -20,6 +20,7 @@ typedef struct {
     int addr, sel, lose;                                       /* W/'s ii address, 1 or 2, and the one crow speaks to; lose: lines crow misses first */
     double stuck;                                              /* seconds the ii line still hangs: calls wait at crow, W/ plays on */
     int w, event;                                              /* crow knows w, and prints W/'s answers our way: without them it says nothing we'd know */
+    int o_set[4], o_pulse[4], o_ramp[4]; double o_v[4], o_from[4], o_s[4];   /* crow's own outputs: made ready, pulses, ramps; where each is going, from where, in how many seconds */
 } wtape_t;
 extern wtape_t W;
 void wt_boot(void);
