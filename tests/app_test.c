@@ -40,6 +40,15 @@ static void key(unsigned k, int d) { if (d) fm1_in.notes_pressed |= 1u << k, fm1
 static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
 enum { FX_, SEL_, ENV_, LFO_, EDIT_, GLO_, HOME_, SAVE_, ARP_, SEQ_, PLAY_, REC_, OD_, OU_ };
 static const unsigned ID[14] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};   /* the matrix's own numbers */
+#define BK_OK(w, t) ok(w, t)
+#define BK_SECTOR (chip + 0xF9000)
+#define BK_TURN() app_service(fm1_ms)
+#define BK_PLAY() (fe_T.rolling = 1)
+#define BK_STOP() (fe_T.rolling = 0)
+#define BK_SAME() (fe_S.p[0].a == 4321)
+#define BK_CHANGE() (fe_S.p[0].a = 5)
+#define BK_AGAIN() app_boot_state()
+#include "backup_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -102,5 +111,6 @@ int main(void)
     app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
     i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
     app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
+    fe_S.p[0].a = 4321; fe_S.p[0].set = 1; btn(ID[SAVE_]); run(2500); { int out_ = outside; bk_checks(); ok("  all of it in its own sector", outside == out_); }
     printf("     .. %u ii calls waiting at most\n", (unsigned)W.ii_most); printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }
