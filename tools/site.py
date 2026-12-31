@@ -37,7 +37,7 @@ for p, (title, desc) in PAGES.items():
 <main>
 {(R / "web/pages" / ((p or "home") + ".html")).read_text().strip().replace("@UP@", up)}
 </main>
-<footer><div class="by"><img src="{up}img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox, printed on tape, with its echo in the turn beside it"><div><p class="px">BY THEO DAINIS</p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps. No connection with them or with M-VAVE.</p></div></div></footer>
+<footer><div class="by"><img src="{up}img/mark.png" alt="The maker's mark: a herdboy plays his flute on an ox, printed on tape, with its echo in the turn beside it"><div><p class="px">BY <a href="https://rastapopolix.github.io/about.html">THEO DAINIS</a></p><p>Made with Claude. GPL-3.0. On <a href="https://github.com/Rastapopolix/tessera">Tessera</a>'s FM-1 platform, which comes from Melodee and Felucca.</p><p>W/ is by Whimsical Raps (Mannequins), crow by monome and Whimsical Raps. No connection with them or with M-VAVE.</p></div></div></footer>
 </div>
 </body>
 </html>
