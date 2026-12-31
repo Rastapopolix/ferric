@@ -1,0 +1,208 @@
+{
+ "name": "FERRIC",
+ "url": "rastapopolix.github.io/ferric/",
+ "ink": "#8c102e",
+ "icon": "icon.svg",
+ "tag": "W/ TAPE, FROM THE FM-1 · CHEAT SHEET",
+ "columns": [
+  [
+   {
+    "title": "MIND THE TAPE",
+    "text": "Recording changes the tape for good. Undo brings back settings and places, never sound that was recorded over. The first PLAY stops crow's script until crow next powers on."
+   },
+   {
+    "title": "RECORD A LOOP",
+    "rows": [
+     [
+      "PLAY",
+      "Rolls the tape, or stops it"
+     ],
+     [
+      "REC",
+      "Records from the bar; again, ends"
+     ],
+     [
+      "PRESETS left",
+      "Back along the tape, a second a click"
+     ],
+     [
+      "SEQ",
+      "The loop's start, then its end; a third press, loop off"
+     ],
+     [
+      "REC",
+      "Over the loop, adds to it. ERASE: 0 keeps what is there, 100 replaces it"
+     ],
+     [
+      "SAVE + key 5",
+      "The fifth black key: the loop is now place 1"
+     ]
+    ]
+   },
+   {
+    "title": "KNOBS ON THE LEFT",
+    "rows": [
+     [
+      "SELECT",
+      "Chooses a place, 1 to 8. SEL goes to it"
+     ],
+     [
+      "ALGORITHM",
+      "How much tape you see: the loop, a minute, ten, all three hours"
+     ],
+     [
+      "PRESETS",
+      "Along the tape; with a loop, a loop's length. It ends a recording"
+     ]
+    ]
+   },
+   {
+    "title": "BLACK KEYS",
+    "rows": [
+     [
+      "1 REVERSE",
+      "The other way"
+     ],
+     [
+      "2 HALF",
+      "Half the loop's length"
+     ],
+     [
+      "3 DOUBLE",
+      "Twice the loop's length"
+     ],
+     [
+      "4 STOP",
+      "Held: the motor slows to a stop"
+     ],
+     [
+      "5-11",
+      "Places 1 to 7"
+     ]
+    ]
+   }
+  ],
+  [
+   {
+    "title": "SAVE",
+    "rows": [
+     [
+      "Tapped",
+      "Keeps the places and settings"
+     ],
+     [
+      "+ SELECT",
+      "Turns the pages"
+     ],
+     [
+      "+ PLAY",
+      "Back to the start of the tape"
+     ],
+     [
+      "+ REC",
+      "PUNCH: records only from the loop's start to its end"
+     ],
+     [
+      "+ SEL",
+      "Keeps where you are in the chosen place"
+     ],
+     [
+      "+ place's key",
+      "Keeps where you are there"
+     ],
+     [
+      "+ KNOB 1, 2",
+      "On TAPE: move the loop's start, its end"
+     ],
+     [
+      "+ PRESETS",
+      "A minute a click; the loop goes off"
+     ],
+     [
+      "+ OCT-",
+      "Undo, eight steps"
+     ],
+     [
+      "+ FX",
+      "Redo"
+     ],
+     [
+      "+ GLO",
+      "Night or day"
+     ],
+     [
+      "+ OCT+",
+      "The next colours"
+     ]
+    ]
+   },
+   {
+    "title": "BUTTONS",
+    "rows": [
+     [
+      "FX",
+      "Undo, for settings and places"
+     ],
+     [
+      "LFO",
+      "What the white keys do: play the voice, or turn the tape's speed"
+     ],
+     [
+      "OCT-, OCT+",
+      "The white keys an octave down or up"
+     ],
+     [
+      "A move twice",
+      "At once, not on the bar"
+     ],
+     [
+      "OCT+ held",
+      "Help: what the page is. Then turn a knob, or press a button or key, for what that does. Nothing changes until you let go"
+     ]
+    ]
+   },
+   {
+    "title": "SETTINGS",
+    "text": "Hold HOME. KNOB 1 picks a row, KNOB 2 changes it, OCT+ is the next value or goes in, OCT- goes back: @SETTINGS@. Tap SAVE to keep them."
+   }
+  ]
+ ],
+ "groups": [
+  [
+   "HOME",
+   [
+    "TAPE"
+   ]
+  ],
+  [
+   "EDIT",
+   [
+    "PLACES"
+   ]
+  ],
+  [
+   "ENV",
+   [
+    "VOICE"
+   ]
+  ],
+  [
+   "GLO",
+   [
+    "CLOCK"
+   ]
+  ],
+  [
+   "ARP",
+   [
+    "SHORE"
+   ]
+  ],
+  [
+   "MENU",
+   [
+    "ABOUT"
+   ]
+  ]
+ ]
+}

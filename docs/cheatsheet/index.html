@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FERRIC cheat sheet</title>
+<meta name="description" content="FERRIC on two printed pages: the buttons, the keys, what SAVE and the held buttons do, and every page's four knobs.">
+<link rel="icon" href="../img/icon.svg">
+<!-- Made by tools/cheatsheet.py from the firmware's tables and tools/cheatsheet.json: change those, then run it. -->
+<style>
+@font-face { font-family: "Tessera Mono"; font-display: block; src: url("../tessera-mono.woff") format("woff"); }
+:root { --bg: #ece4d0; --ink: #8c102e; --text: #1c1a14; --px: "Tessera Mono", ui-monospace, monospace; --body: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; color-scheme: light; }
+* { box-sizing: border-box; }
+html { background: #b9b2a0; }
+body { margin: 0; color: var(--text); font: 10px/1.35 var(--body); -webkit-font-smoothing: antialiased; }
+a, h1, h2, h3, th, .bar button { color: var(--ink); }
+.bar { max-width: 210mm; margin: 16px auto; display: flex; justify-content: space-between; gap: 16px; font: 14px/1 var(--px); }
+.bar a, .bar button { font: inherit; border: 0; background: none; text-decoration: none; padding: 2px 3px; cursor: pointer; }
+.bar a:hover, .bar button:hover { background: var(--ink); color: var(--bg); }
+.sheet { width: 210mm; min-height: 287mm; margin: 0 auto 16px; padding: 11mm 12mm; background: var(--bg); display: flex; flex-direction: column; gap: 4mm; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; border-bottom: 2px solid var(--ink); padding-bottom: 2mm; }
+h1 { font: 26px/1 var(--px); margin: 0; letter-spacing: 1px; }
+header span { font: 11px/1.2 var(--px); text-align: right; }
+h2 { font: 13px/1 var(--px); margin: 0 0 1.5mm; letter-spacing: 1px; }
+h3 { font: 11px/1 var(--px); margin: 0 0 1mm; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+.col { display: flex; flex-direction: column; gap: 4mm; min-width: 0; }
+.box { border-top: 2px dotted var(--ink); padding-top: 2mm; }
+table { border-collapse: collapse; width: 100%; }
+th { font: 10px/1.35 var(--px); font-weight: 400; text-align: left; vertical-align: top; width: 27mm; padding: 0.6mm 3mm 0.6mm 0; }
+td { padding: 0.6mm 0; vertical-align: top; }
+tr + tr th, tr + tr td { border-top: 1px dotted rgba(28, 26, 20, 0.35); }
+p { margin: 0 0 1.5mm; }
+.btn { border-top: 2px dotted var(--ink); padding-top: 1.8mm; display: grid; grid-template-columns: 14mm 1fr; gap: 2mm; }
+.pgs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3mm 2.5mm; }
+.pg ol { margin: 0; padding: 0 0 0 3.6mm; font-size: 9px; }
+.pg p { font-size: 9px; margin: 0; }
+.says { columns: 2; column-gap: 7mm; }
+.says .pg { break-inside: avoid; border-top: 2px dotted var(--ink); padding: 1.8mm 0 3mm; }
+.says h3 { font-size: 13px; margin-bottom: 1.2mm; }
+.says h3 i { font-style: normal; color: var(--text); margin-right: 2mm; }
+.says b { font: 10px/1.2 var(--px); color: var(--ink); }
+.says .pg li { font-size: 9px; line-height: 1.3; margin-bottom: 0.4mm; }
+.btn > h2 { font-size: 11px; }
+.pg li::marker { font: 9px var(--px); }
+.foot { margin-top: auto; font-size: 9px; display: flex; justify-content: space-between; }
+@page { size: A4; margin: 0; }
+@media print {
+  html, .sheet { background: #fff; }
+  .bar { display: none; }
+  .sheet { margin: 0; break-after: page; height: 279mm; min-height: 0; padding: 9mm 12mm; }
+  .sheet:last-child { break-after: auto; }
+}
+@media screen and (max-width: 840px) {
+  .sheet { width: auto; min-height: 0; margin: 0 8px 16px; padding: 16px; }
+  body { font-size: 13px; }
+  th, .pg ol, .pg p { font-size: 12px; }
+  .cols { grid-template-columns: 1fr; }
+  .pgs { grid-template-columns: repeat(2, 1fr); }
+  .says { columns: 1; }
+  .says .pg li { font-size: 11px; }
+  .bar { margin: 16px 8px; }
+}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="Pages"><a href="../">FERRIC</a><span><button type="button" onclick="print()">PRINT</button> <a href="../manual/">MANUAL</a></span></nav>
+<div class="sheet">
+<header><h1>FERRIC</h1><span>W/ TAPE, FROM THE FM-1 · CHEAT SHEET</span></header>
+<div class="cols">
+<div class="col"><div class="box"><h2>MIND THE TAPE</h2>
+<p>Recording changes the tape for good. Undo brings back settings and places, never sound that was recorded over. The first PLAY stops crow&#x27;s script until crow next powers on.</p>
+</div>
+<div class="box"><h2>RECORD A LOOP</h2>
+<table>
+<tr><th>PLAY</th><td>Rolls the tape, or stops it</td></tr>
+<tr><th>REC</th><td>Records from the bar; again, ends</td></tr>
+<tr><th>PRESETS left</th><td>Back along the tape, a second a click</td></tr>
+<tr><th>SEQ</th><td>The loop&#x27;s start, then its end; a third press, loop off</td></tr>
+<tr><th>REC</th><td>Over the loop, adds to it. ERASE: 0 keeps what is there, 100 replaces it</td></tr>
+<tr><th>SAVE + key 5</th><td>The fifth black key: the loop is now place 1</td></tr>
+</table></div>
+<div class="box"><h2>KNOBS ON THE LEFT</h2>
+<table>
+<tr><th>SELECT</th><td>Chooses a place, 1 to 8. SEL goes to it</td></tr>
+<tr><th>ALGORITHM</th><td>How much tape you see: the loop, a minute, ten, all three hours</td></tr>
+<tr><th>PRESETS</th><td>Along the tape; with a loop, a loop&#x27;s length. It ends a recording</td></tr>
+</table></div>
+<div class="box"><h2>BLACK KEYS</h2>
+<table>
+<tr><th>1 REVERSE</th><td>The other way</td></tr>
+<tr><th>2 HALF</th><td>Half the loop&#x27;s length</td></tr>
+<tr><th>3 DOUBLE</th><td>Twice the loop&#x27;s length</td></tr>
+<tr><th>4 STOP</th><td>Held: the motor slows to a stop</td></tr>
+<tr><th>5-11</th><td>Places 1 to 7</td></tr>
+</table></div></div>
+<div class="col"><div class="box"><h2>SAVE</h2>
+<table>
+<tr><th>Tapped</th><td>Keeps the places and settings</td></tr>
+<tr><th>+ SELECT</th><td>Turns the pages</td></tr>
+<tr><th>+ PLAY</th><td>Back to the start of the tape</td></tr>
+<tr><th>+ REC</th><td>PUNCH: records only from the loop&#x27;s start to its end</td></tr>
+<tr><th>+ SEL</th><td>Keeps where you are in the chosen place</td></tr>
+<tr><th>+ place&#x27;s key</th><td>Keeps where you are there</td></tr>
+<tr><th>+ KNOB 1, 2</th><td>On TAPE: move the loop&#x27;s start, its end</td></tr>
+<tr><th>+ PRESETS</th><td>A minute a click; the loop goes off</td></tr>
+<tr><th>+ OCT-</th><td>Undo, eight steps</td></tr>
+<tr><th>+ FX</th><td>Redo</td></tr>
+<tr><th>+ GLO</th><td>Night or day</td></tr>
+<tr><th>+ OCT+</th><td>The next colours</td></tr>
+</table></div>
+<div class="box"><h2>BUTTONS</h2>
+<table>
+<tr><th>FX</th><td>Undo, for settings and places</td></tr>
+<tr><th>LFO</th><td>What the white keys do: play the voice, or turn the tape&#x27;s speed</td></tr>
+<tr><th>OCT-, OCT+</th><td>The white keys an octave down or up</td></tr>
+<tr><th>A move twice</th><td>At once, not on the bar</td></tr>
+<tr><th>OCT+ held</th><td>Help: what the page is. Then turn a knob, or press a button or key, for what that does. Nothing changes until you let go</td></tr>
+</table></div>
+<div class="box"><h2>SETTINGS</h2>
+<p>Hold HOME. KNOB 1 picks a row, KNOB 2 changes it, OCT+ is the next value or goes in, OCT- goes back: COLOR · DAY OR NIGHT · USB HOST · KEYS · CLICK · PUNCH · LOOP MARK · MARK EARLY · KNOB ACCEL · LIGHTS · SCREEN OFF · IDLE · BATTERY · FADERS · MONITOR · ABOUT. Tap SAVE to keep them.</p>
+</div></div>
+</div>
+<div class="foot"><span>rastapopolix.github.io/ferric/</span><span>GPL-3.0 · built on Tessera · 1/2</span></div>
+</div>
+<div class="sheet">
+<header><h1>THE PAGES</h1><span>KNOB 1 · 2 · 3 · 4</span></header>
+<div class="says"><div class="pg"><h3><i>HOME</i> TAPE</h3><ol><li value=1><b>SPEED</b> THE TAPE&#x27;S SPEED IN SEMITONES, SO ITS PITCH TOO.</li><li value=2><b>ERASE</b> WHAT RECORDING DOES TO THE SOUND THERE. 0 KEEPS IT AND ADDS. 100 REPLACES IT.</li><li value=3><b>IN</b> HOW LOUD IT RECORDS.</li><li value=4><b>MONITOR</b> HOW MUCH OF THE INPUT YOU HEAR THROUGH W/.</li></ol></div>
+<div class="pg"><h3><i>EDIT</i> PLACES</h3><ol><li value=1><b>START</b> WHERE THE CHOSEN PLACE BEGINS. 10 MS A CLICK.</li><li value=2><b>LENGTH</b> HOW LONG ITS LOOP IS. 10 MS A CLICK.</li><li value=3><b>SPEED</b> THE SPEED IT COMES BACK WITH.</li><li value=4><b>DIRECTION</b> THE WAY IT PLAYS WHEN YOU GO THERE.</li></ol></div>
+<div class="pg"><h3><i>ENV</i> VOICE</h3><ol><li value=1><b>KEYS</b> VOICE: THE KEYS PLAY IT. TAPE: THEY TURN THE TAPE&#x27;S SPEED, LIKE A SAMPLER, WITH C4 AS NORMAL. OFF: NOTHING.</li><li value=2><b>TONE</b> DARK TO BRIGHT.</li><li value=3><b>ATTACK</b> HOW SLOWLY A NOTE COMES IN.</li><li value=4><b>DECAY</b> HOW LONG A NOTE RINGS.</li></ol></div>
+<div class="pg"><h3><i>GLO</i> CLOCK</h3><ol><li value=1><b>BPM</b> THE TEMPO. A MIDI CLOCK COMING IN TAKES OVER.</li><li value=2><b>SNAP</b> ON: MOVES WAIT FOR THE BAR. OFF: THEY COME AT ONCE.</li><li value=3><b>RECORD</b> HOW MANY BARS REC RECORDS BEFORE IT ENDS BY ITSELF. THE TAPE ROLLS ON. FREE: UNTIL YOU PRESS REC AGAIN.</li><li value=4><b>COUNT-IN</b> BARS OF CLICKS BEFORE REC BEGINS, WHEN THE TAPE IS STOPPED.</li></ol></div>
+<div class="pg"><h3><i>ARP</i> SHORE</h3><p>no knobs</p></div>
+<div class="pg"><h3><i>MENU</i> ABOUT</h3><p>no knobs</p></div></div>
+<div class="foot"><span>OCT+ held, then turn a knob: its card on the FM-1. </span><span>2/2</span></div>
+</div>
+</body>
+</html>
