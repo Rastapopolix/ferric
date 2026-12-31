@@ -558,6 +558,7 @@
 #define tape_heard fe_tape_heard
 #define tape_pulse_in fe_tape_pulse_in
 #define tape_rate fe_tape_rate
+#define tape_song_at fe_tape_song_at
 #define tape_start_in fe_tape_start_in
 #define tape_stop_in fe_tape_stop_in
 #define text fe_text

@@ -349,6 +349,7 @@ void tape_pulse_in(uint32_t ms)
 }
 /* a machine's Start rolls the tape and its Stop stops it, once the tape is in use. Neither ever records */
 void tape_start_in(int rewind) { if (rewind) pc = 95; if (T.link == LINK_TAPE && !T.rolling) later(C_PLAY, 1); }
+void tape_song_at(uint32_t n) { pc = (n * 6u + 95u) % 96u; }      /* Song Position: where in the bar the next pulse is. The tape itself is left where it is */
 void tape_stop_in(void) { if (T.link == LINK_TAPE && T.rolling) later(C_PLAY, 2); }
 static void clock(float tu)
 {

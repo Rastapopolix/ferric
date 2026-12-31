@@ -603,6 +603,7 @@
 #undef tape_heard
 #undef tape_pulse_in
 #undef tape_rate
+#undef tape_song_at
 #undef tape_start_in
 #undef tape_stop_in
 #undef text

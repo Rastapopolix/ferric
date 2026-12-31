@@ -51,7 +51,7 @@ extern uint8_t crow_here;                                      /* the host's: a 
 void tape_boot(float sr);
 void tape_cmd(int c, int v);
 void tape_block(uint32_t frames);
-void tape_pulse_in(uint32_t ms), tape_start_in(int rewind), tape_stop_in(void);   /* MIDI clock */
+void tape_pulse_in(uint32_t ms), tape_start_in(int rewind), tape_stop_in(void), tape_song_at(uint32_t n);   /* MIDI clock */
 int tape_heard(int second);                                    /* recorded this session: all it may draw as recorded */
 int32_t tape_rate(void);                                       /* thousandths, negative backwards, the brake in it */
 void tape_answer(int what, int32_t v);                         /* wire.c's: A_*, tu or a number */
