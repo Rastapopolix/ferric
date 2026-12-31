@@ -20,3 +20,4 @@ python3 tests/about_qr_test.py
 gcc -g -O2 -w -c web/wtape.c -o build/wtape.o
 python3 tests/app_host.py tests/app_test.c build/app_test build/wtape.o
 ./build/app_test
+python3 tools/cheatsheet.py --check
