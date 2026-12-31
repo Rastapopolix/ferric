@@ -420,7 +420,7 @@ static void dials(void)
     switch (page) {
     case PG_TAPE: dial(0, "SPD", semis(S.semi), (S.semi + 24) * 1000 / 48); dial(1, "ERASE", num(S.erase), S.erase * 10); dial(2, "IN", num(S.in), S.in * 10); dial(3, "MON", num(S.mon), S.mon * 10); break;
     case PG_PLACES:
-        if (!p->set) { char t[] = "PLACE 1 IS EMPTY"; t[6] = (char)('1' + sel); text(t, 3, 16, 1); text("HOLD SAVE, PRESS SEL", 1, 29, 2); break; }
+        if (!p->set) { char t[] = "PLACE 1 IS EMPTY"; t[6] = (char)('1' + sel); text(t, 3, 16, 1); text("SAVE + SEL KEEPS", 3, 29, 2); break; }
         dial(0, "START", secs(p->a), (int)(p->a / (TAPE_END / 1000))); dial(1, "LEN", p->b > p->a ? len_(p->b - p->a) : "-", p->b > p->a ? lim_((int)((p->b - p->a) / (SEC / 50)), 0, 1000) : 0);
         dial(2, "SPD", semis(p->semi), (p->semi + 24) * 1000 / 48); list(3, "DIR", p->rev ? "REV" : "FWD"); break;
     case PG_VOICE: list(0, "KEYS", KEYSN[keys_tape]); dial(1, "TONE", num(Vo.tone), Vo.tone * 10); dial(2, "ATK", num(Vo.atk), Vo.atk * 10); dial(3, "DEC", num(Vo.dec), Vo.dec * 10); break;

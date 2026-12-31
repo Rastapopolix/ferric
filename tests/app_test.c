@@ -40,6 +40,15 @@ static void key(unsigned k, int d) { if (d) fm1_in.notes_pressed |= 1u << k, fm1
 static void enc(unsigned id, int d) { fm1_in.enc_steps[id] = (int16_t)d; app_frame(fm1_ms += 40); }
 enum { FX_, SEL_, ENV_, LFO_, EDIT_, GLO_, HOME_, SAVE_, ARP_, SEQ_, PLAY_, REC_, OD_, OU_ };
 static const unsigned ID[14] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};   /* the matrix's own numbers */
+#define BK_OK(w, t) ok(w, t)
+#define BK_SECTOR (chip + 0xF9000)
+#define BK_TURN() app_service(fm1_ms)
+#define BK_PLAY() (fe_T.rolling = 1)
+#define BK_STOP() (fe_T.rolling = 0)
+#define BK_SAME() (fe_S.p[0].a == 4321)
+#define BK_CHANGE() (fe_S.p[0].a = 5)
+#define BK_AGAIN() app_boot_state()
+#include "backup_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -89,8 +98,19 @@ int main(void)
       CC_(2, 35, 127); ok("a 16n's CC 35 on the hub: the keys' ATTACK", fe_Vo.atk == 100); CC_(9, 34, 0); ok("  by TRS too", !fe_Vo.tone); CC_(3, 99, 1); CC_(3, 38, 90); ok("  an NRPN's CC 38 is no fader", !fe_fd_v[6]); CC_(2, 38, 90); ok("  ERASE is on none of them", !fe_S.erase);
       CC_(2, 32, 0); run(200); ok("  IN LEVEL", !fe_S.in); fe_menu_ = fe_rest_ = 0; fe_page = fe_PG_VOICE; enc(3, 1); hold(ID[SAVE_]); CC_(2, 70, 10); CC_(2, 70, 11); ok("SAVE held, a knob turned, a fader moved: learnt", !strcmp(fe_msg, "LEARNT CC70")); let(ID[SAVE_]); ok("  and SAVE let go keeps nothing", !fe_kp_due); CC_(2, 70, 127); ok("  it moves that", fe_Vo.tone == 100);
       for (k = 0; k < 4; k++) uh_d[k].addr = 0; uh_crow = 0; fe_host_wants = 0; uh.on = 0; app_usb_host(); run(80); fe_page = pg; run(2000); }
+    #define STEP_ ((int)(fe_pc / 6u))
+    {   /* one clock at a time, and in step after a Stop inside a 16th (the audit of 2026-12-31) */
+        #define RT_(st, from) midi_enqueue(0xFu | (unsigned)(st) << 8, from)
+        #define PULSES_(n, both) do { int z_; for (z_ = 0; z_ < (n); z_++) { RT_(0xF8, 2u); audio(10); if (both) RT_(0xF8, 1u); audio(10); if (STEP_ != was_) { was_ = STEP_; got_++; } } } while (0)
+        int was_, got_ = 0, cut; audio(1000); RT_(0xFA, 2u); was_ = STEP_; PULSES_(48, 0); got_ = 0; PULSES_(96, 0); ok("a clock by TRS: 16 steps in 96 pulses", got_ == 16);
+        got_ = 0; PULSES_(96, 1); ok("  one by USB as well: still 16", got_ == 16); RT_(0xFA, 1u); RT_(0xFC, 1u); audio(5); got_ = 0; PULSES_(96, 0); ok("  its Start and Stop change nothing meanwhile", got_ == 16);
+        for (cut = 1; cut < 6; cut++) { int k, at = -1; RT_(0xFA, 2u); audio(5); PULSES_(48 + cut, 0); RT_(0xFC, 2u); audio(10); was_ = STEP_; RT_(0xFB, 2u); for (k = 0; k < 12 && at < 0; k++) { got_ = 0; PULSES_(1, 0); if (got_) at = k; } if (at != 6 - cut) { printf("     cut at %d: the next step on pulse %d\n", cut, at); break; } } ok("  Continue after a Stop inside a 16th: in step", cut == 6);
+        midi_enqueue(0x3u | 0xF2u << 8 | 37u << 16, 2u); audio(5); RT_(0xFB, 2u); audio(5); PULSES_(1, 0); ok("  Song Position: the bar's own sixteenth", STEP_ == 37 % 16);
+        RT_(0xFC, 2u); audio(2000);
+    }
     app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
     i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
     app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);
+    fe_S.p[0].a = 4321; fe_S.p[0].set = 1; btn(ID[SAVE_]); run(2500); { int out_ = outside; bk_checks(); ok("  all of it in its own sector", outside == out_); }
     printf("     .. %u ii calls waiting at most\n", (unsigned)W.ii_most); printf(bad ? "FAILED\n" : "all passed\n"); return bad;
 }

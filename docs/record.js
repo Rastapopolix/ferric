@@ -55,5 +55,5 @@ export function recorder(o) {
     };
     rec.start(1000); o.button.textContent = "STOP RECORDING"; o.button.setAttribute("aria-pressed", "true"); o.say(whole ? "Recording the whole FM-1 and the sound." : "Recording the screen and the sound.");
   }
-  o.button.addEventListener("click", () => (rec ? rec.stop() : start()));
+  o.button.addEventListener("click", (e) => { if (e.detail) o.button.blur(); if (rec) rec.stop(); else start(); });   /* (clicked, not by keyboard: Space is PLAY again, not this button) */
 }
