@@ -63,13 +63,16 @@ void tape_boot(float sr)
 }
 
 /* ---- UNDO: settings and places. It never touches the recording, and can't bring back what the tape has recorded over ---- */
+/* a step taken back changes places with what there was, so the ring holds both: un_n steps to undo behind un_at, T.redos to redo from it on */
 static void change(int key)                                    /* before a change; one knob's turn is one step */
 {
     if (key && key == un_key && un_t < 1000u * TU) { un_t = 0; return; }
-    un[un_at] = S; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
-    un_key = (uint8_t)key; un_t = 0;
+    T.redos = 0; un[un_at] = S; un_at = (un_at + 1u) % NUNDO; if (un_n < NUNDO) un_n++;
+    un_key = (uint8_t)key; un_t = 0; T.undos = (uint8_t)un_n;
 }
-static void undo(void) { if (!un_n) return; un_n--; un_at = (un_at + NUNDO - 1u) % NUNDO; S = un[un_at]; un_key = 0; }
+static void swap_(void *a, void *b, unsigned long n) { unsigned char *x = a, *y = b; while (n--) { const unsigned char t = *x; *x++ = *y; *y++ = t; } }
+static void undo(void) { if (!un_n) return; un_n--; un_at = (un_at + NUNDO - 1u) % NUNDO; swap_(&S, &un[un_at], sizeof S); un_key = 0; T.undos--; T.redos++; }
+static void redo(void) { if (!T.redos) return; swap_(&S, &un[un_at], sizeof S); un_n++; un_at = (un_at + 1u) % NUNDO; un_key = 0; T.redos--; T.undos++; }
 
 /* ---- what W/ is told ---- */
 static void moved(void) { epoch++; ask_out = 0; }              /* the head jumped: an answer on its way is about the old place */
@@ -253,6 +256,7 @@ static int value(int c, int v)                                 /* the settings: 
     case C_PUNCH: p = &S.punch; hi = 1; if (!v) T.armed = 0; break;
     case C_PA: case C_PB: case C_PS: case C_PR: place_edit(c, v); return 1;
     case C_UNDO: undo(); return 1;
+    case C_REDO: redo(); return 1;
     default: return 0;
     }
     v = lim(v, lo, hi); if (v != *p) { change(c); *p = (uint8_t)v; }

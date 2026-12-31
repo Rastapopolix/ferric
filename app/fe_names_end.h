@@ -55,6 +55,7 @@
 #undef C_PS
 #undef C_PUNCH
 #undef C_REC
+#undef C_REDO
 #undef C_REV
 #undef C_SEMI
 #undef C_SNAP
@@ -527,6 +528,7 @@
 #undef rec_off
 #undef rec_on
 #undef rec_tu
+#undef redo
 #undef rest_
 #undef rested
 #undef roll
@@ -591,6 +593,7 @@
 #undef su_says
 #undef su_to
 #undef su_value
+#undef swap_
 #undef syn_boot
 #undef syn_key
 #undef syn_run

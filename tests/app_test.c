@@ -49,6 +49,14 @@ static const unsigned ID[14] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1};  
 #define BK_CHANGE() (fe_S.p[0].a = 5)
 #define BK_AGAIN() app_boot_state()
 #include "backup_check.h"
+#define HC_T fe_set_t
+#define HC_GET(p) memcpy(p, &fe_S, sizeof(fe_set_t))
+#define HC_EDIT(r) do { fe_change(0); fe_S.bpm = (uint8_t)(30 + (r) % 200); fe_S.erase = (uint8_t)((r) / 7 % 100); } while (0)
+#define HC_CLEAR() (fe_un_n = fe_un_at = 0, fe_T.undos = fe_T.redos = 0)
+#define HC_UNDO() do { hold(ID[SAVE_]); btn(ID[OD_]); let(ID[SAVE_]); audio(3); } while (0)
+#define HC_REDO() do { hold(ID[SAVE_]); btn(ID[FX_]); let(ID[SAVE_]); audio(3); } while (0)
+#define HC_DEPTH 8
+#include "hist_check.h"
 int main(void)
 {
     unsigned i, lit = 0, other = 0;
@@ -108,6 +116,7 @@ int main(void)
         midi_enqueue(0x3u | 0xF2u << 8 | 37u << 16, 2u); audio(5); RT_(0xFB, 2u); audio(5); PULSES_(1, 0); ok("  Song Position: the bar's own sixteenth", STEP_ == 37 % 16);
         RT_(0xFC, 2u); audio(2000);
     }
+    hist_check();
     app_uboot_screen("UPDATE", 0); ok("nothing written to flash without SAVE", writes == 0);
     i = fe_S.p[0].a; btn(ID[SAVE_]); run(2500); ok("SAVE tapped: written, in its own sector alone", writes > 1 && !outside && !memcmp(chip + 0xF9000, "FER1", 4) && chip[0xF9FFF] == 255);
     app_boot_state(); ok("  power-on: the place is back, ERASE at 0", fe_S.p[0].set && fe_S.p[0].a == (int)i && !fe_S.erase); ok("the driver refuses the sectors beside it", st_erase(0xF8000u) && st_erase(0xFA000u) && !outside);

@@ -217,7 +217,8 @@ void ui_btn(int b, int down)
     if (!save_on && b == B_OCTD && (menu_ || (page == PG_ABOUT && about_back))) { if (menu_) su_back(); else { page = PG_TAPE; menu_ = 1; } about_back = 0; return; }
     if (b == B_EDIT || b == B_ENV || b == B_ARP || (b == B_GLO && !save_on)) menu_ = 0;   /* (a page's button goes to its page; the tape's work as ever) */
     if (save_on) switch (b) {
-        case B_OCTD: tape_cmd(C_UNDO, 0); say_("UNDO"); return;
+        case B_OCTD: say_(T.undos ? "UNDO" : "NOTHING TO UNDO"); tape_cmd(C_UNDO, 0); return;
+        case B_FX: say_(T.redos ? "REDO" : "NOTHING TO REDO"); tape_cmd(C_REDO, 0); return;
         case B_OCTU: ink_step(1); say_(ink_name()); return;
         case B_GLO: ui_day ^= 1; say_(ui_day ? "DAY" : "NIGHT"); return;
         case B_SEL: go_(sel); return;
@@ -234,7 +235,7 @@ void ui_btn(int b, int down)
     case B_SEQ: tape_cmd(C_MARK, 0); break;
     case B_PLAY: tape_cmd(C_PLAY, 0); break;
     case B_REC: tape_cmd(C_REC, 0); break;
-    case B_FX: tape_cmd(C_UNDO, 0); say_("UNDO"); break;
+    case B_FX: say_(T.undos ? "UNDO" : "NOTHING TO UNDO"); tape_cmd(C_UNDO, 0); break;
     case B_LFO: keys_tape = keys_tape == KEYS_VOICE; say_(keys_tape ? "KEYS: TAPE" : "KEYS: VOICE"); break;
     case B_OCTD: oct_ = (int8_t)lim_(oct_ - 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;
     case B_OCTU: oct_ = (int8_t)lim_(oct_ + 1, -2, 2); say_("OCT"); msg[3] = ' '; { const char *s = semis(oct_); int i; for (i = 0; s[i]; i++) msg[4 + i] = s[i]; msg[4 + i] = 0; } break;

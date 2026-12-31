@@ -53,6 +53,7 @@
 #define C_PS fe_C_PS
 #define C_PUNCH fe_C_PUNCH
 #define C_REC fe_C_REC
+#define C_REDO fe_C_REDO
 #define C_REV fe_C_REV
 #define C_SEMI fe_C_SEMI
 #define C_SNAP fe_C_SNAP
@@ -483,6 +484,7 @@
 #define rec_off fe_rec_off
 #define rec_on fe_rec_on
 #define rec_tu fe_rec_tu
+#define redo fe_redo
 #define rest_ fe_rest_
 #define rested fe_rested
 #define roll fe_roll
@@ -546,6 +548,7 @@
 #define su_says fe_su_says
 #define su_to fe_su_to
 #define su_value fe_su_value
+#define swap_ fe_swap_
 #define syn_boot fe_syn_boot
 #define syn_key fe_syn_key
 #define syn_run fe_syn_run
