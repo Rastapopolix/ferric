@@ -56,7 +56,7 @@ The audio owns the engine and all output. The panel asks through `tape_cmd`.
 | White keys, OCT | the voice; LFO: they turn the tape's speed, C4 normal. Naturals only: the black keys are taken |
 | HOME, EDIT, ENV, ARP, GLO | TAPE, PLACES, VOICE, SHORE, CLOCK |
 | HOME held | the settings: color, day or night, USB host, how a loop is marked, knob acceleration, lights, screen off, idle, battery, monitor, about |
-| FX, or SAVE + OCT- | UNDO. SAVE + OCT+ the ink, SAVE + GLO day or night |
+| FX, or SAVE + OCT- | UNDO. SAVE + FX: REDO. SAVE + OCT+ the ink, SAVE + GLO day or night |
 
 ## Not known yet
 - How a loop is best marked on a real W/: LIVE, as the head passes, or PUT there after, which jumps. Both are built (settings, LOOP MARK).
